@@ -50,7 +50,7 @@ create table if not exists public.wishlist_items (
 -- Pesanan beserta snapshot data pelanggan dan status pembayaran.
 create table if not exists public.orders (
   id text primary key,
-  user_id uuid not null references auth.users(id),
+  user_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'menunggu_pembayaran'
     check (status in ('menunggu_pembayaran', 'dibayar', 'kedaluwarsa')),
   payment_method text not null,

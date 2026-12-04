@@ -55,21 +55,3 @@ export const STUDIO_ADDRESS =
 export const STUDIO_COORDINATES = { lat: 3.5596666627475066, lng: 98.68544690616882 };
 export const STUDIO_MAP_POINT = `${STUDIO_COORDINATES.lat},${STUDIO_COORDINATES.lng}`;
 
-/**
- * Kredensial akun demo yang dibuat di Supabase.
- * Dipakai hanya oleh tombol "Masuk sebagai akun demo" dan panduan setup,
- * bukan sebagai identitas pengguna tetap di aplikasi.
- */
-export const DEMO_ACCOUNT = {
-  name: 'Artika Wibowo',
-  email: 'artika.wibowo@example.com',
-  password: 'KarsaDemo2026',
-  phone: '081288991234',
-  address: {
-    label: 'Rumah',
-    street: 'Jl. Kemang Raya No. 24, RT 03/RW 05, Kel. Bangka',
-    city: 'Jakarta Selatan',
-    province: 'DKI Jakarta',
-    postalCode: '12730',
-  },
-};

@@ -6,8 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { PasswordInput } from '@/components/password-input';
 import { SplitHeading } from '@/components/split-heading';
-import { DEMO_ACCOUNT } from '@/lib/constants';
-import { btnOutline, btnPrimary, containerClass, inputClass, labelClass } from '@/lib/styles';
+import { btnPrimary, containerClass, inputClass, labelClass } from '@/lib/styles';
 import { firstZodError, safeNextPath, signUpSchema } from '@/lib/validation';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -16,7 +15,7 @@ type Mode = 'masuk' | 'daftar';
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { signIn, signUp, signInDemo, configured } = useAuth();
+  const { signIn, signUp, configured } = useAuth();
   const next = safeNextPath(searchParams.get('next'), '/akun');
 
   const [email, setEmail] = useState('');
@@ -175,18 +174,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
             {isLogin && (
               <div className="mt-6 border-t border-ink/10 pt-6">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void run(signInDemo)}
-                  className={`${btnOutline} w-full`}
-                >
-                  Masuk sebagai akun demo
-                </button>
-                <p className="mt-2 text-center text-[11px] text-ink-muted">
-                  {DEMO_ACCOUNT.email} · kata sandi dibagikan di README
-                </p>
-                <Link href="/lupa-sandi" className="mt-4 block text-center text-xs text-ink-soft underline-offset-2 hover:text-terracotta hover:underline">
+                <Link href="/lupa-sandi" className="block text-center text-xs text-ink-soft underline-offset-2 hover:text-terracotta hover:underline">
                   Lupa kata sandi?
                 </Link>
               </div>

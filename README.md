@@ -35,14 +35,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 
 Jangan pernah memakai **service role key** di aplikasi, di `.env` yang ikut ter-commit, atau sebagai variabel `NEXT_PUBLIC_*`. Kunci itu melewati RLS.
 
-7. Jalankan aplikasi, buka `/daftar`, lalu buat akun demo:
+7. Jalankan aplikasi, buka `/daftar`, lalu buat akunmu sendiri. Tidak ada akun demo bawaan; setiap akun baru otomatis mendapat baris `profiles` lewat trigger `handle_new_user`.
 
-   - Nama: **Artika Wibowo**
-   - Email: **artika.wibowo@example.com**
-   - WhatsApp: **081288991234**
-   - Kata sandi: **KarsaDemo2026**
-
-   Akun demo bisa juga dibuat lewat **Authentication → Users → Add user**, tetapi pendaftaran lewat `/daftar` lebih mudah karena nama dan nomor WhatsApp langsung masuk ke profil.
+   Akun juga bisa dibuat lewat **Authentication → Users → Add user**, tetapi pendaftaran lewat `/daftar` lebih mudah karena nama dan nomor WhatsApp langsung masuk ke profil.
 
 Jika `.env.local` belum diisi, halaman publik tetap tampil, tetapi halaman yang butuh akun akan mengarah ke `/masuk` dengan pemberitahuan konfigurasi.
 
@@ -95,18 +90,18 @@ npm test
 
 Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/pembayaran/*`, `/pesanan/*`, dan `/akun/*`. Tamu diarahkan ke `/masuk?next=<rute>`. Pengguna yang sudah login dan membuka `/masuk` atau `/daftar` diarahkan ke `/akun`.
 
-## Akun, Alamat & Voucher Demo
+## Akun, Alamat & Voucher
 
-- **Akun demo:** Artika Wibowo — `artika.wibowo@example.com` / `KarsaDemo2026`, WhatsApp `081288991234`.
+- **Akun:** Tidak ada kredensial demo bawaan. Buat akun lewat `/daftar`, lalu masuk dengan email dan kata sandi tersebut.
 - **Alamat toko/studio:** Jl. Brigjen Katamso Gg. Lampu I No.167, Kampung Baru, Medan Maimun, Medan City, North Sumatra 20218 (ditampilkan di Beranda & footer).
 - **Titik peta toko:** `3.5596666627475066, 98.68544690616882` — dipakai embed Google Maps dan tautan Petunjuk Arah di Beranda.
-- **Alamat pembeli demo:** Jakarta Selatan, ditambahkan sendiri lewat `/akun/alamat` setelah login. Alamat pembeli sengaja terpisah dari alamat studio.
+- **Alamat pembeli:** Ditambahkan sendiri lewat `/akun/alamat` setelah login (contoh: Jakarta Selatan). Alamat pembeli sengaja terpisah dari alamat studio.
 - **Voucher:**
   - `KARSAFREESHIP` — ongkir menjadi Rp 0 untuk kurir Promo (hemat Rp 22.000).
   - `KARSA10` — diskon 10% dari subtotal.
 - **Kurir:** Promo Bebas Ongkir Reguler (Rp 22.000), SiCepat (Rp 18.000), GoSend/GrabExpress (Rp 35.000), J&T Cargo (Rp 25.000).
 - **Metode bayar yang dapat dipilih:** Virtual Account BCA dan QRIS. Metode lain ditampilkan sebagai "Segera hadir".
-- **Lupa kata sandi:** halaman `/lupa-sandi` memakai `resetPasswordForEmail`. Agar tautan benar-benar terkirim, isi **Authentication → SMTP Settings** dengan SMTP sendiri; tanpa SMTP, Supabase hanya menerima permintaan tanpa mengirim email. Akun demo memakai `example.com` yang tidak bisa dikirimi email, jadi gunakan alamat aktif (misalnya Gmail) saat menguji alur ini.
+- **Lupa kata sandi:** halaman `/lupa-sandi` memakai `resetPasswordForEmail`. Agar tautan benar-benar terkirim, isi **Authentication → SMTP Settings** dengan SMTP sendiri; tanpa SMTP, Supabase hanya menerima permintaan tanpa mengirim email. Gunakan alamat aktif (misalnya Gmail) saat menguji alur ini.
 
 ## Skenario Demo Singkat
 
@@ -114,7 +109,7 @@ Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/
 2. Buka produk → pilih warna & ukuran → **Tambah ke Keranjang** (muncul toast, badge bertambah). Tamu boleh menambah ke keranjang dan wishlist.
 3. Keranjang → ubah jumlah, pakai voucher `KARSAFREESHIP`, lihat total.
 4. **Lanjut ke Checkout** → diarahkan ke `/masuk?next=/checkout` bila belum login.
-5. Masuk dengan akun demo → keranjang tamu otomatis digabung ke keranjang akun.
+5. Masuk dengan akun yang sudah dibuat → keranjang tamu otomatis digabung ke keranjang akun.
 6. Checkout → pilih alamat (tambahkan dulu di `/akun/alamat` bila kosong), pilih kurir dan metode (VA BCA atau QRIS) → **Bayar Sekarang**.
 7. Halaman pembayaran → klik **Cek Status Pembayaran**:
    - Klik pertama: muncul pesan "Belum ada pembayaran diterima".

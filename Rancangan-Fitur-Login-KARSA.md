@@ -51,7 +51,7 @@ Perubahan dari versi 1.0: store `auth` di localStorage, hash Web Crypto, dan kom
 
 | Rute | Isi | Prioritas |
 | --- | --- | --- |
-| `/masuk` | Form email + kata sandi, tautan ke daftar, tombol "Masuk sebagai akun demo" | P0 |
+| `/masuk` | Form email + kata sandi dan tautan ke daftar | P0 |
 | `/daftar` | Nama lengkap, email, nomor WhatsApp, kata sandi, konfirmasi kata sandi | P0 |
 | `/akun` | Ringkasan profil, tautan ke pesanan dan wishlist, tombol keluar | P0 |
 | `/akun/alamat` | Daftar alamat: tambah, ubah, hapus, jadikan utama | P0 |
@@ -262,11 +262,11 @@ Server action `createOrder(input)`:
 | --- | --- |
 | `package.json` | Tambah `@supabase/supabase-js`, `@supabase/ssr`, `zod` |
 | `.env.local`, `.env.example` | Variabel Supabase; `.env.local` masuk `.gitignore` |
-| `lib/constants.ts` | Hapus akun demo tetap (`name: 'Artika Wibowo'`); akun demo dibuat lewat Supabase |
+| `lib/constants.ts` | Tidak ada kredensial demo tetap; semua akun dibuat lewat `/daftar` |
 | `lib/types.ts` | Tambah `Profile` dan `Address`; `Order` memakai `userId` dan `customer` snapshot |
 | `middleware.ts` (baru) | Proteksi rute dan penyegaran sesi |
 | `app/layout.tsx` | Tambah `AuthProvider` di dalam `ToastProvider` |
-| `components/header.tsx` | Tamu melihat tautan **Masuk**; login melihat avatar inisial dengan menu (Akun Saya, Pesanan, Wishlist, Keluar); hapus `title="Akun demo: Artika Wibowo"` |
+| `components/header.tsx` | Tamu melihat tautan **Masuk**; login melihat avatar inisial dengan menu (Akun Saya, Pesanan, Wishlist, Keluar) |
 | `components/cart-view.tsx` | **Lanjut ke Checkout** mengarah ke `/masuk?next=/checkout` bila belum login |
 | `components/product-detail.tsx` | **Beli Sekarang** mengikuti aturan yang sama; tambah ke keranjang dan wishlist tetap bebas untuk tamu |
 | `components/checkout-view.tsx` | Kontak dari `profile`, alamat dari tabel `addresses` dengan pemilih alamat; tombol bayar memanggil `createOrder` |
@@ -277,7 +277,7 @@ Server action `createOrder(input)`:
 | `store/cart.ts` | Mode tamu (localStorage) dan mode akun (database), plus `mergeGuestCart` |
 | `store/orders.ts` | Dihapus atau dikecilkan menjadi cache; sumber data pindah ke Supabase |
 | `components/footer.tsx` | Tautan Masuk, Daftar, dan Akun |
-| `README.md` | Cara menyiapkan Supabase, variabel lingkungan, akun demo, dan deploy |
+| `README.md` | Cara menyiapkan Supabase, variabel lingkungan, pendaftaran akun, dan deploy |
 
 ## 8. Komponen Baru
 
@@ -302,7 +302,7 @@ Server action `createOrder(input)`:
 - Validasi dijalankan di klien untuk kenyamanan dan di server action sebagai penentu.
 - Parameter `?next=` hanya menerima jalur internal (diawali `/`, bukan `//` atau `http`) untuk mencegah open redirect.
 - Semua tabel memakai RLS; jangan pernah mematikannya untuk "mempermudah" pengembangan.
-- Jangan memakai kata sandi nyata pada akun demo. Kata sandi demo dibagikan di README.
+- Jangan menaruh kredensial akun nyata di dalam repo.
 - Supabase membatasi laju permintaan auth; atur batas email di Authentication → Rate Limits bila perlu.
 
 ## 10. Menyiapkan Supabase dan Deploy di Vercel
@@ -313,7 +313,7 @@ Server action `createOrder(input)`:
 2. Buka SQL Editor, jalankan skema (6.1), trigger (6.2), RLS (6.3), dan fungsi (6.4).
 3. Authentication → Providers → Email: **matikan Confirm email** — verifikasi email tidak diperlukan untuk prototipe ini, sehingga daftar langsung masuk. (Fitur lupa sandi tetap memakai email dan tidak terpengaruh.)
 4. Settings → API: salin Project URL dan anon key ke `.env.local`.
-5. Buat akun demo lewat halaman daftar (atau Authentication → Users → Add user).
+5. Buat akun lewat halaman daftar (atau Authentication → Users → Add user).
 
 **Vercel**
 
@@ -340,7 +340,6 @@ Project Supabase gratis dapat dijeda bila lama tidak dipakai; buka dashboard sek
 | Daftar dengan email baru | Akun dan baris `profiles` terbuat, otomatis login tanpa verifikasi email |
 | Daftar dengan email yang sudah ada | Pesan "Email sudah terdaftar" |
 | Login salah kata sandi | Pesan umum tanpa membocorkan email |
-| Tombol "Masuk sebagai akun demo" | Langsung masuk sebagai akun demo tanpa membuka email |
 | Form `/masuk` | Tidak ada opsi login Google |
 | Tamu menekan Lanjut ke Checkout atau Beli Sekarang | Wajib login: ke `/masuk?next=`, lalu kembali ke tujuan dengan keranjang utuh |
 | Tamu punya 2 item lalu login | Item tergabung ke `cart_items` akun |

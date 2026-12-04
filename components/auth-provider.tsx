@@ -4,7 +4,6 @@ import type { User } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getAccountData, mergeGuestCart, saveCart, saveWishlist } from '@/app/actions/account';
-import { DEMO_ACCOUNT } from '@/lib/constants';
 import { getBrowserClient } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { signInSchema, signUpSchema } from '@/lib/validation';
@@ -28,7 +27,6 @@ type AuthValue = {
   configured: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (input: SignUpInput) => Promise<void>;
-  signInDemo: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshAccount: () => Promise<void>;
 };
@@ -190,10 +188,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [finishSignIn],
   );
 
-  const signInDemo = useCallback(async () => {
-    await signIn(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password);
-  }, [signIn]);
-
   const signUp = useCallback(
     async (input: SignUpInput) => {
       const parsed = signUpSchema.parse(input);
@@ -253,11 +247,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       configured: isSupabaseConfigured,
       signIn,
       signUp,
-      signInDemo,
       signOut,
       refreshAccount,
     }),
-    [user, profile, addresses, loading, signIn, signUp, signInDemo, signOut, refreshAccount],
+    [user, profile, addresses, loading, signIn, signUp, signOut, refreshAccount],
   );
 
   return <AuthContextValue.Provider value={value}>{children}</AuthContextValue.Provider>;
