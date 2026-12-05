@@ -515,7 +515,7 @@ export const products: Product[] = [
   },
   {
     id: 'p-023',
-    slug: 'setelan-rajut-studio-krem',
+    slug: 'sweter-rajut-longgar-krem',
     name: 'Sweter Rajut Longgar Krem',
     sku: 'KRS-AT-023',
     category: 'atasan',
