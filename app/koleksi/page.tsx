@@ -115,13 +115,14 @@ export default function KoleksiPage() {
                   <dd className="text-right text-ink-soft">{collection.materials.join(', ')}</dd>
                 </div>
               </dl>
-              <div className="relative mt-6 hidden aspect-[4/5] overflow-hidden bg-cream-200 lg:block">
+              <div className="mt-6 hidden lg:block">
                 <Image
                   src={collection.products[0].images[0]}
                   alt={`Sampul koleksi ${collection.name}`}
-                  fill
+                  width={640}
+                  height={800}
                   sizes="320px"
-                  className="object-contain"
+                  className="h-auto w-full"
                 />
               </div>
               <p className="mt-4 text-sm leading-relaxed text-ink-soft">{collection.story}</p>
