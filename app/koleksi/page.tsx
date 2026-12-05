@@ -97,15 +97,6 @@ export default function KoleksiPage() {
         >
           <div className={`${containerClass} grid gap-10 lg:grid-cols-[320px_1fr] lg:gap-16`}>
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <div className="relative mb-6 hidden aspect-[4/3] overflow-hidden bg-cream-200 lg:block">
-                <Image
-                  src={collection.products[0].images[0]}
-                  alt={`Sampul koleksi ${collection.name}`}
-                  fill
-                  sizes="320px"
-                  className="object-cover"
-                />
-              </div>
               <h2 className={sectionTitle}>{collection.name}</h2>
               <p className="mt-2 font-serif text-lg italic text-ink-soft">{collection.tagline}</p>
               <dl className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-xs">
@@ -124,6 +115,15 @@ export default function KoleksiPage() {
                   <dd className="text-right text-ink-soft">{collection.materials.join(', ')}</dd>
                 </div>
               </dl>
+              <div className="relative mt-6 hidden aspect-[4/5] overflow-hidden bg-cream-200 lg:block">
+                <Image
+                  src={collection.products[0].images[0]}
+                  alt={`Sampul koleksi ${collection.name}`}
+                  fill
+                  sizes="320px"
+                  className="object-contain"
+                />
+              </div>
               <p className="mt-4 text-sm leading-relaxed text-ink-soft">{collection.story}</p>
             </div>
 
