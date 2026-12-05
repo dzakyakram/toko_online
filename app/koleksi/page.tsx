@@ -97,18 +97,22 @@ export default function KoleksiPage() {
         >
           <div className={`${containerClass} grid gap-10 lg:grid-cols-[320px_1fr] lg:gap-16`}>
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <div className="relative mb-6 hidden aspect-[4/3] overflow-hidden bg-cream-200 lg:block">
-                <Image
-                  src={collection.products[0].images[0]}
-                  alt={`Sampul koleksi ${collection.name}`}
-                  fill
-                  sizes="320px"
-                  className="object-cover"
-                />
+              <div className="flex items-center gap-4">
+                <div className="relative hidden size-16 shrink-0 overflow-hidden bg-cream-200 sm:block">
+                  <Image
+                    src={collection.products[0].images[0]}
+                    alt={`Sampul koleksi ${collection.name}`}
+                    fill
+                    sizes="64px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <h2 className={sectionTitle}>{collection.name}</h2>
+                  <p className="mt-1 font-serif text-lg italic text-ink-soft">{collection.tagline}</p>
+                </div>
               </div>
-              <h2 className={sectionTitle}>{collection.name}</h2>
-              <p className="mt-2 font-serif text-lg italic text-ink-soft">{collection.tagline}</p>
-              <dl className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-xs">
+              <dl className="mt-5 space-y-2 border-t border-ink/10 pt-4 text-xs">
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-ink-muted">Harga</dt>
                   <dd className="text-right font-serif text-base text-terracotta">
@@ -127,7 +131,7 @@ export default function KoleksiPage() {
               <p className="mt-4 text-sm leading-relaxed text-ink-soft">{collection.story}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 xl:grid-cols-3 xl:gap-x-6">
+            <div className="grid grid-cols-2 content-start gap-x-4 gap-y-10 xl:grid-cols-3 xl:gap-x-6">
               {collection.products.map((product, productIndex) => (
                 <ProductCard key={product.id} product={product} index={productIndex} />
               ))}
