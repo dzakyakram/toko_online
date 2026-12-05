@@ -21,8 +21,24 @@ const OUTFIT_SLUGS = ['karsa-linen-oversized-shirt', 'pleated-studio-trousers', 
 const priceRange = (min: number, max: number) =>
   min === max ? formatRupiah(min) : `${formatRupiah(min)} – ${formatRupiah(max)}`;
 
+const SERI_WORDS = [
+  'Nol',
+  'Satu',
+  'Dua',
+  'Tiga',
+  'Empat',
+  'Lima',
+  'Enam',
+  'Tujuh',
+  'Delapan',
+  'Sembilan',
+  'Sepuluh',
+];
+const seriLabel = (count: number) => SERI_WORDS[count] ?? String(count);
+
 export default function KoleksiPage() {
   const collections = getCollectionsWithProducts();
+  const jumlahSeri = seriLabel(collections.length);
   const outfit = OUTFIT_SLUGS.map((slug) => getProductBySlug(slug)).filter(
     (product): product is NonNullable<typeof product> => Boolean(product),
   );
@@ -36,7 +52,7 @@ export default function KoleksiPage() {
         <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-end lg:gap-20">
           <div>
             <SplitHeading as="h1" className="font-serif text-[40px] leading-[1.1] sm:text-5xl lg:text-[56px]">
-              Enam seri, masing-masing dijahit sedikit.
+              {`${jumlahSeri} seri, masing-masing dijahit sedikit.`}
             </SplitHeading>
             <p className="mt-6 max-w-md text-sm leading-relaxed text-ink-soft sm:text-base">
               Setiap seri kami batasi di bawah 30 potong supaya penjahit sempat memperhatikan detail.

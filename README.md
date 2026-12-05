@@ -14,7 +14,7 @@ Prototipe website e-commerce KARSA untuk tugas kuliah. Semua transaksi tetap **s
 | State klien | Zustand dengan middleware `persist` |
 | Auth & database | Supabase Auth + Postgres + RLS |
 | Validasi | Zod |
-| Data produk | `data/products.ts` (15 produk) |
+| Data produk | `data/products.ts` (30 produk) |
 | Deploy | Vercel |
 
 ## Menyiapkan Supabase
@@ -86,7 +86,7 @@ npm test
 | Profil | `/akun/profil` | Wajib login |
 | Daftar Alamat | `/akun/alamat` | Wajib login |
 | Jurnal Studio (4 tulisan statis) | `/jurnal`, `/jurnal/[slug]` | Publik |
-| Placeholder | `/koleksi`, `/tentang` | Publik |
+| Koleksi & Tentang Kami | `/koleksi`, `/tentang` | Publik |
 
 Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/pembayaran/*`, `/pesanan/*`, dan `/akun/*`. Tamu diarahkan ke `/masuk?next=<rute>`. Pengguna yang sudah login dan membuka `/masuk` atau `/daftar` diarahkan ke `/akun`.
 
@@ -140,7 +140,7 @@ Nomor VA contoh: `80777 0000 0000 0000`. Format ID pesanan: `KRS-DEMO-DDMMYY-XXX
 ```
 app/                  # halaman, route auth callback, dan server actions
 components/           # Header, Footer, auth, alamat, checkout, pembayaran, dll.
-data/products.ts      # 15 produk + helper kategori
+data/products.ts      # 30 produk + helper kategori
 data/journal.ts       # 4 tulisan Jurnal Studio
 hooks/use-auth.ts     # hook sesi dari AuthProvider
 lib/supabase/         # klien browser/server, middleware, mapper

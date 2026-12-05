@@ -64,6 +64,38 @@ export const collections: Collection[] = [
       'Tas dari kanvas tebal dan mules dari kulit sapi vegetable tanned. Keduanya makin berkarakter seiring pemakaian.',
     series: ['Seri Aksesoris'],
   },
+  {
+    slug: 'rajut-dan-tekstur',
+    name: 'Rajut & Tekstur',
+    tagline: 'Rajutan katun yang hangat dan bernapas.',
+    story:
+      'Kardigan, poncho, dan syal rajut bertekstur dari benang katun dan wol alami. Dibuat untuk pelapisan ringan di ruang berpendingin atau sore hari.',
+    series: ['Seri Rajut & Tekstur'],
+  },
+  {
+    slug: 'rumah-dan-santai',
+    name: 'Rumah & Santai',
+    tagline: 'Potongan longgar yang ringan untuk keseharian.',
+    story:
+      'Tunik linen cuci lembut, sweter rajut longgar, dan kemeja garis yang nyaman dipakai di rumah maupun saat keluar sebentar.',
+    series: ['Seri Rumah & Santai'],
+  },
+  {
+    slug: 'karya-lapangan',
+    name: 'Karya Lapangan',
+    tagline: 'Perlengkapan perjalanan dari kanvas lilin dan kulit.',
+    story:
+      'Ransel roll-top, tas selempang berlapis lilin, dan sandal kulit tali silang yang dirancang untuk tahan perjalanan jauh.',
+    series: ['Seri Karya Lapangan'],
+  },
+  {
+    slug: 'edisi-pengrajin',
+    name: 'Edisi Pengrajin',
+    tagline: 'Seri terbatas berbahan kulit penyamakan nabati.',
+    story:
+      'Jaket kulit dan satchel klasik yang dijahit satu per satu bersama pengrajin lokal. Warna alaminya akan membentuk patina seiring waktu.',
+    series: ['Seri Edisi Pengrajin'],
+  },
 ];
 
 export type CollectionWithProducts = Collection & {

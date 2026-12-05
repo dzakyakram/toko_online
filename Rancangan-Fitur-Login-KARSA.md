@@ -21,7 +21,7 @@ Saat ini semua pengguna dianggap Artika Wibowo: nama, email, nomor WhatsApp, dan
 | Akses data | `@supabase/supabase-js` + `@supabase/ssr` | Tanpa Prisma dan tanpa Auth.js |
 | Keamanan data | Row Level Security (RLS) | Pengguna hanya bisa membaca dan mengubah barisnya sendiri |
 | Validasi | zod | Skema dipakai ulang di form dan server action |
-| Data produk | Tetap di `data/products.ts` | 15 produk statis, tidak ada admin; struktur varian/galeri sudah dipakai katalog dan pricing. Evaluasi ulang hanya jika ada CMS |
+| Data produk | Tetap di `data/products.ts` | 30 produk statis, tidak ada admin; struktur varian/galeri sudah dipakai katalog dan pricing. Evaluasi ulang hanya jika ada CMS |
 | Hosting | Vercel | Deploy otomatis dari GitHub |
 
 Perubahan dari versi 1.0: store `auth` di localStorage, hash Web Crypto, dan komponen `RequireAuth` digantikan Supabase Auth dan `middleware.ts`.
@@ -374,5 +374,5 @@ Total sekitar 5–6 hari kerja.
 | 1 | Verifikasi email **tidak diperlukan**; Confirm email dimatikan di Supabase | Daftar langsung masuk; tidak perlu buka email saat presentasi. Fitur lupa sandi tetap memakai email |
 | 2 | Checkout **wajib login** | Tamu tetap bisa jelajah & isi keranjang; tombol checkout mengarah ke `/masuk?next=`. Gabung keranjang tamu naik ke P0 |
 | 3 | Login Google **tidak jadi** | Hanya email + kata sandi; tidak perlu OAuth Google Cloud |
-| 4 | Data produk **tetap di `data/products.ts`** | 15 produk statis, tidak ada admin; struktur varian/galeri sudah dipakai katalog dan pricing. Evaluasi ulang bila ada CMS |
+| 4 | Data produk **tetap di `data/products.ts`** | 30 produk statis, tidak ada admin; struktur varian/galeri sudah dipakai katalog dan pricing. Evaluasi ulang bila ada CMS |
 | 5 | Diagram ERD **tidak dibuat** | Skema SQL di §6.1 sudah cukup sebagai referensi |
