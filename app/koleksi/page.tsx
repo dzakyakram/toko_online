@@ -97,7 +97,7 @@ export default function KoleksiPage() {
         >
           <div className={`${containerClass} grid gap-10 lg:grid-cols-[320px_1fr] lg:gap-16`}>
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <div className="relative mb-6 hidden aspect-[4/5] overflow-hidden bg-cream-200 lg:block">
+              <div className="relative mb-6 hidden aspect-[4/3] overflow-hidden bg-cream-200 lg:block">
                 <Image
                   src={collection.products[0].images[0]}
                   alt={`Sampul koleksi ${collection.name}`}
@@ -108,21 +108,23 @@ export default function KoleksiPage() {
               </div>
               <h2 className={sectionTitle}>{collection.name}</h2>
               <p className="mt-2 font-serif text-lg italic text-ink-soft">{collection.tagline}</p>
-              <p className="mt-4 text-sm leading-relaxed text-ink-soft">{collection.story}</p>
-              <dl className="mt-6 space-y-2 border-t border-ink/10 pt-5 text-xs">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-ink-muted">Bahan</dt>
-                  <dd className="text-right text-ink-soft">{collection.materials.join(', ')}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
+              <dl className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-xs">
+                <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-ink-muted">Harga</dt>
-                  <dd className="text-right text-ink-soft">{priceRange(collection.priceMin, collection.priceMax)}</dd>
+                  <dd className="text-right font-serif text-base text-terracotta">
+                    {priceRange(collection.priceMin, collection.priceMax)}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-ink-muted">Jumlah</dt>
                   <dd className="text-right text-ink-soft">{collection.products.length} artikel</dd>
                 </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-muted">Bahan</dt>
+                  <dd className="text-right text-ink-soft">{collection.materials.join(', ')}</dd>
+                </div>
               </dl>
+              <p className="mt-4 text-sm leading-relaxed text-ink-soft">{collection.story}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-x-4 gap-y-10 xl:grid-cols-3 xl:gap-x-6">
