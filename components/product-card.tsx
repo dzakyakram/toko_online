@@ -134,7 +134,7 @@ export function ProductCard({
             <span className="text-xs text-ink-muted">+{product.variants.length - 4}</span>
           )}
         </div>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
+        <div className="mt-3 flex items-end justify-between gap-2">
           <div>
             <p className="font-serif text-base sm:text-lg">{formatRupiah(product.price)}</p>
             {product.compareAtPrice && (
