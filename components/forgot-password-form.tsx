@@ -26,7 +26,9 @@ export function ForgotPasswordForm() {
     setError('');
     try {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
+        // Template email Recovery mengarahkan ke halaman ini dengan token_hash
+        // (lihat README), sehingga tautan tetap bekerja lintas browser/perangkat.
+        redirectTo: `${window.location.origin}/auth/callback`,
       });
       if (resetError) throw new Error(resetError.message);
       setSent(true);

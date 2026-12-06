@@ -10,7 +10,12 @@ let browserClient: SupabaseClient | null = null;
 export function getBrowserClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
   if (!browserClient) {
-    browserClient = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Tautan auth (recovery) ditukar secara eksplisit di /auth/callback.
+    // Kalau dibiarkan true, supabase-js menukar `code` sekali lagi di sini
+    // sehingga PKCE verifier sudah habis dan muncul "code verifier not found".
+    browserClient = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { detectSessionInUrl: false },
+    });
   }
   return browserClient;
 }
