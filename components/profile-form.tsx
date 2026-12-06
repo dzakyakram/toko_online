@@ -94,6 +94,14 @@ export function ProfileForm() {
         <h2 className="flex items-center gap-2 font-serif text-xl">
           <KeyRound size={18} className="text-terracotta" /> Ganti Kata Sandi
         </h2>
+        <input
+          type="email"
+          name="username"
+          autoComplete="username"
+          value={user?.email ?? ''}
+          readOnly
+          hidden
+        />
         <div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
           <PasswordInput id="new-password" label="Kata Sandi Baru" value={password} onChange={setPassword} autoComplete="new-password" />
           <PasswordInput id="confirm-new-password" label="Konfirmasi Kata Sandi" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />

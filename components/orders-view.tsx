@@ -7,6 +7,7 @@ import { listOrders } from '@/app/actions/orders';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { SplitHeading } from '@/components/split-heading';
 import { formatDateTime, formatRupiah } from '@/lib/format';
+import { isOrderExpired } from '@/lib/orders';
 import { btnPrimary, containerClass } from '@/lib/styles';
 import type { Order } from '@/lib/types';
 
@@ -57,7 +58,7 @@ export function OrdersView() {
         <div className="mt-10 space-y-4">
           {orders.map((order) => {
             const paid = order.status === 'dibayar';
-            const expired = order.status === 'kedaluwarsa';
+            const expired = order.status === 'kedaluwarsa' || isOrderExpired(order);
             return (
               <article key={order.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-ink/10 p-5">
                 <div className="min-w-0 flex-1">
@@ -68,7 +69,7 @@ export function OrdersView() {
                 </div>
                 <div className="text-right">
                   <p className="font-serif text-lg">{formatRupiah(order.total)}</p>
-                  <p className={`text-xs ${paid ? 'text-terracotta' : expired ? 'text-ink-muted' : 'text-ink-muted'}`}>
+                  <p className={`text-xs ${paid ? 'text-terracotta' : 'text-ink-muted'}`}>
                     {paid ? 'Dibayar' : expired ? 'Kedaluwarsa' : 'Menunggu Pembayaran'}
                   </p>
                 </div>

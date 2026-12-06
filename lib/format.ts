@@ -33,7 +33,7 @@ export function formatDateTime(input: string | Date): string {
   return `${tanggal}, ${jam.replace('.', ':')} WIB`;
 }
 
-/** Sisa waktu hitung mundur dari waktu dibuat (30 menit batas bayar). */
+/** Sisa waktu hitung mundur batas pembayaran (QRIS atau VA). */
 export function formatCountdown(ms: number): string {
   if (ms <= 0) return '00:00';
   const total = Math.floor(ms / 1000);

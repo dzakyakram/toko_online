@@ -180,7 +180,8 @@ tests/                # tes otomatis (Vitest)
 - Halaman konfirmasi hanya bisa dibuka bila status pesanan `dibayar`; jika belum, akan dialihkan ke halaman pembayaran.
 - Foto berasal dari Unsplash dan diakses lewat `next/image` dengan `remotePatterns` di `next.config.mjs`. Butuh koneksi internet.
 - Jika lupa kata sandi, tautan reset memakai email Supabase. Pastikan `/auth/callback` sudah masuk allowlist. Aplikasi memakai implicit flow agar tautan bawaan tetap bisa dibuka lintas perangkat; lihat **Alur atur ulang kata sandi**.
-- Data produk tetap statis di kode; tidak ada tabel produk di database.
+- Data produk dan stok tetap statis di `data/products.ts`; tidak ada tabel produk/stok di database. Stok hanya dipakai untuk tampilan dan validasi, dan **tidak berkurang** setelah pembelian karena transaksi hanya simulasi.
+- Hitung mundur pembayaran juga hanya untuk tampilan: QRIS 30 menit, VA BCA 24 jam. Setelah lewat, pesanan ditandai **Kedaluwarsa** di UI dan tombol konfirmasi dinonaktifkan; kolom `status` di database tidak diubah.
 
 ## Animasi
 

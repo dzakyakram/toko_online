@@ -14,6 +14,7 @@ import { useToast } from '@/components/toast-provider';
 import { products } from '@/data/products';
 
 import { formatCountdown, formatDate, formatDateTime, formatRupiah } from '@/lib/format';
+import { remainingPaymentMs } from '@/lib/orders';
 import { getProduct, totalsFromOrder } from '@/lib/pricing';
 import { btnOutline, btnPrimary, containerClass } from '@/lib/styles';
 import type { Order } from '@/lib/types';
@@ -28,7 +29,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
   const [loadError, setLoadError] = useState('');
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState('');
-  const [remaining, setRemaining] = useState(0);
+  const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -59,9 +60,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
 
   useEffect(() => {
     if (!order) return;
-    const windowMs = order.paymentMethod === 'qris' ? 30 * 60 * 1000 : 24 * 60 * 60 * 1000;
-    const deadline = new Date(order.createdAt).getTime() + windowMs;
-    const tick = () => setRemaining(Math.max(0, deadline - Date.now()));
+    const tick = () => setRemaining(remainingPaymentMs(order));
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
@@ -88,8 +87,15 @@ export function PaymentView({ orderId }: { orderId: string }) {
 
   const isQris = order.paymentMethod === 'qris';
   const totals = totalsFromOrder(order);
+  const expired =
+    order.status === 'kedaluwarsa' ||
+    (order.status === 'menunggu_pembayaran' && remaining !== null && remaining <= 0);
 
   const handleCheck = async () => {
+    if (expired) {
+      setNotice('Batas waktu pembayaran sudah lewat. Pesanan ini tidak bisa dibayar lagi.');
+      return;
+    }
     setChecking(true);
     setNotice('');
     try {
@@ -161,8 +167,14 @@ export function PaymentView({ orderId }: { orderId: string }) {
                 <p className="text-xs text-ink-muted">Nomor Pesanan</p>
                 <p className="font-serif text-xl">{order.id}</p>
               </div>
-              <span className="rounded-full border border-terracotta/30 bg-terracotta/10 px-3 py-1.5 text-xs font-medium text-terracotta">
-                Menunggu Pembayaran
+              <span
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                  expired
+                    ? 'border-ink/15 bg-cream-200 text-ink-muted'
+                    : 'border-terracotta/30 bg-terracotta/10 text-terracotta'
+                }`}
+              >
+                {order.status === 'dibayar' ? 'Dibayar' : expired ? 'Kedaluwarsa' : 'Menunggu Pembayaran'}
               </span>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t border-ink/10 pt-5 text-xs">
@@ -172,8 +184,8 @@ export function PaymentView({ orderId }: { orderId: string }) {
               </div>
               <div>
                 <p className="text-ink-muted">Batas Pembayaran</p>
-                <p className={`mt-1 flex items-center gap-1.5 ${remaining === 0 ? 'text-terracotta' : ''}`}>
-                  <Clock3 size={13} /> {formatCountdown(remaining)} {isQris ? 'menit' : 'jam'}
+                <p className={`mt-1 flex items-center gap-1.5 ${expired ? 'text-terracotta' : ''}`}>
+                  <Clock3 size={13} /> {remaining === null ? '—' : formatCountdown(remaining)}
                 </p>
               </div>
               <div>
@@ -251,7 +263,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-ink-soft">Batas Waktu</dt>
-                    <dd>{formatDate(order.createdAt)}, {formatCountdown(remaining)} jam lagi</dd>
+                    <dd>{formatDate(order.createdAt)} · sisa {remaining === null ? '—' : formatCountdown(remaining)}</dd>
                   </div>
                 </dl>
                 <div className="mt-7">
@@ -279,17 +291,30 @@ export function PaymentView({ orderId }: { orderId: string }) {
           </section>
 
           <section className="rounded-lg border border-ink/10 bg-cream-100 p-6">
-            {notice && (
+            {expired && (
+              <p role="alert" className="mb-4 flex items-start gap-2 text-sm text-terracotta">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                Batas waktu pembayaran sudah lewat. Pesanan ini tidak bisa dibayar lagi.
+              </p>
+            )}
+            {notice && !expired && (
               <p role="status" className="mb-4 flex items-start gap-2 text-sm text-terracotta">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" /> {notice}
               </p>
             )}
-            <button type="button" onClick={() => void handleCheck()} disabled={checking} className={`${btnPrimary} w-full sm:w-auto`}>
+            <button
+              type="button"
+              onClick={() => void handleCheck()}
+              disabled={checking || expired}
+              className={`${btnPrimary} w-full sm:w-auto`}
+            >
               {checking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
               {checking ? 'Memeriksa Status...' : 'Cek Status Pembayaran'}
             </button>
             <p className="mt-3 text-xs text-ink-muted">
-              Simulasi pembayaran: klik Cek Status dua kali. Klik pertama belum dibayar, klik kedua lunas.
+              {expired
+                ? 'Batas waktu pembayaran sudah habis, jadi tombol konfirmasi dinonaktifkan.'
+                : 'Simulasi pembayaran: klik Cek Status dua kali. Klik pertama belum dibayar, klik kedua lunas.'}
             </p>
           </section>
         </div>

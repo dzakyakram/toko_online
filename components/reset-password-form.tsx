@@ -82,6 +82,14 @@ export function ResetPasswordForm() {
             </div>
           ) : (
             <form onSubmit={submit} className="mt-8 space-y-5">
+              <input
+                type="email"
+                name="username"
+                autoComplete="username"
+                value={user?.email ?? ''}
+                readOnly
+                hidden
+              />
               <PasswordInput id="reset-password" label="Kata Sandi Baru" value={password} onChange={setPassword} autoComplete="new-password" />
               <PasswordInput id="reset-password-confirm" label="Konfirmasi Kata Sandi" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
               {error && (
@@ -90,7 +98,7 @@ export function ResetPasswordForm() {
                 </p>
               )}
               <button type="submit" disabled={busy || loading} className={`${btnPrimary} w-full`}>
-                <KeyRound size={17} /> {busy ? 'Menyimpan...' : 'Simpan Kata Sandi'}
+                <KeyRound size={17} /> {busy ? 'Menyimpan...' : loading ? 'Menyiapkan...' : 'Simpan Kata Sandi'}
               </button>
             </form>
           )}
