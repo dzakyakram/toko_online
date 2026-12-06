@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { SplitHeading } from '@/components/split-heading';
 import { btnPrimary, containerClass, inputClass, labelClass } from '@/lib/styles';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { getPasswordResetClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 
 export function ForgotPasswordForm() {
@@ -17,7 +17,7 @@ export function ForgotPasswordForm() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const supabase = getBrowserClient();
+    const supabase = getPasswordResetClient();
     if (!supabase) {
       setError('Supabase belum dikonfigurasi. Isi .env.local terlebih dahulu.');
       return;
@@ -26,8 +26,9 @@ export function ForgotPasswordForm() {
     setError('');
     try {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        // Template email Recovery mengarahkan ke halaman ini dengan token_hash
-        // (lihat README), sehingga tautan tetap bekerja lintas browser/perangkat.
+        // Memakai implicit flow (lihat getPasswordResetClient), sehingga tautan
+        // bawaan Supabase membawa token di fragment dan tetap bisa dibuka di
+        // browser/perangkat lain.
         redirectTo: `${window.location.origin}/auth/callback`,
       });
       if (resetError) throw new Error(resetError.message);

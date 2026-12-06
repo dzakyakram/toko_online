@@ -41,20 +41,21 @@ Jangan pernah memakai **service role key** di aplikasi, di `.env` yang ikut ter-
 
 Jika `.env.local` belum diisi, halaman publik tetap tampil, tetapi halaman yang butuh akun akan mengarah ke `/masuk` dengan pemberitahuan konfigurasi.
 
-### Template email atur ulang kata sandi
+### Alur atur ulang kata sandi
 
-Halaman `/auth/callback` menerima dua bentuk tautan:
+Supabase Free tidak mengizinkan edit template email kecuali memakai custom SMTP atau upgrade ke Pro. Karena itu aplikasi memakai **implicit flow** khusus untuk permintaan reset:
 
-- `token_hash` — disarankan. Tidak bergantung pada cookie PKCE, jadi tautan tetap bisa dibuka di browser/perangkat lain.
-- `code` — alur bawaan Supabase. Hanya bekerja di browser yang sama dengan tempat reset diminta.
+- `getPasswordResetClient()` mengirim email reset dengan implicit flow.
+- Tautan bawaan Supabase mengarah ke `/auth/callback#access_token=...&refresh_token=...&type=recovery`.
+- `/auth/callback` membaca fragment tersebut, memanggil `setSession`, membersihkan token dari address bar, lalu membuka `/atur-ulang-sandi`.
 
-Agar reset lintas perangkat berfungsi, buka **Authentication → Email Templates → Reset Password / Recovery**, lalu ganti tautan di isi email dengan:
+Karena token berada di URL, tautan tetap bisa dibuka di browser/perangkat lain. Halaman callback juga tetap mendukung `?code=` (PKCE) dan `?token_hash=` bila nanti custom SMTP/Pro dipakai dan template diubah menjadi:
 
 ```html
 <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery&next=/atur-ulang-sandi">Atur ulang kata sandi</a>
 ```
 
-`.RedirectTo` berasal dari `redirectTo` yang dikirim `components/forgot-password-form.tsx` (`/auth/callback`), sehingga localhost dan produksi sama-sama bekerja. Pastikan `/auth/callback` sudah ada di daftar **Redirect URLs**.
+Pastikan `/auth/callback` sudah ada di daftar **Redirect URLs** Supabase.
 
 ## Menjalankan Proyek
 
@@ -116,7 +117,7 @@ Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/
   - `KARSA10` — diskon 10% dari subtotal.
 - **Kurir:** Promo Bebas Ongkir Reguler (Rp 22.000), SiCepat (Rp 18.000), GoSend/GrabExpress (Rp 35.000), J&T Cargo (Rp 25.000).
 - **Metode bayar yang dapat dipilih:** Virtual Account BCA dan QRIS. Metode lain ditampilkan sebagai "Segera hadir".
-- **Lupa kata sandi:** halaman `/lupa-sandi` memakai `resetPasswordForEmail`. Agar tautan benar-benar terkirim, isi **Authentication → SMTP Settings** dengan SMTP sendiri; tanpa SMTP, Supabase hanya menerima permintaan tanpa mengirim email. Gunakan alamat aktif (misalnya Gmail) saat menguji alur ini. Agar tautan reset bisa dibuka di perangkat lain, pasang template `token_hash` seperti dijelaskan pada bagian **Template email atur ulang kata sandi**.
+- **Lupa kata sandi:** halaman `/lupa-sandi` memakai `resetPasswordForEmail` dengan implicit flow, sehingga tautan bawaan Supabase bisa dibuka lintas browser/perangkat tanpa perlu mengedit template. Agar tautan benar-benar terkirim, isi **Authentication → SMTP Settings** dengan SMTP sendiri; tanpa SMTP, Supabase memakai layanan email bawaan yang punya batas kirim ketat. Gunakan alamat aktif (misalnya Gmail) saat menguji alur ini.
 
 ## Skenario Demo Singkat
 
@@ -178,7 +179,7 @@ tests/                # tes otomatis (Vitest)
 - Semua halaman pembayaran memuat label bahwa ini simulasi.
 - Halaman konfirmasi hanya bisa dibuka bila status pesanan `dibayar`; jika belum, akan dialihkan ke halaman pembayaran.
 - Foto berasal dari Unsplash dan diakses lewat `next/image` dengan `remotePatterns` di `next.config.mjs`. Butuh koneksi internet.
-- Jika lupa kata sandi, tautan reset memakai email Supabase. Pastikan `/auth/callback` sudah masuk allowlist dan template Recovery memakai `token_hash` (lihat **Template email atur ulang kata sandi**).
+- Jika lupa kata sandi, tautan reset memakai email Supabase. Pastikan `/auth/callback` sudah masuk allowlist. Aplikasi memakai implicit flow agar tautan bawaan tetap bisa dibuka lintas perangkat; lihat **Alur atur ulang kata sandi**.
 - Data produk tetap statis di kode; tidak ada tabel produk di database.
 
 ## Animasi

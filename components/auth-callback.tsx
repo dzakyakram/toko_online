@@ -2,7 +2,7 @@
 
 import { AlertCircle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { btnPrimary, containerClass } from '@/lib/styles';
 import { getBrowserClient } from '@/lib/supabase/client';
@@ -29,16 +29,12 @@ function friendlyAuthError(message: string) {
 }
 
 export function AuthCallback() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const code = searchParams.get('code');
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type');
-  // Hanya alur atur ulang kata sandi yang memakai halaman ini.
-  const next = safeNextPath(
-    searchParams.get('next'),
-    type === 'recovery' || tokenHash || code ? '/atur-ulang-sandi' : '/akun',
-  );
+  // Kosong berarti belum ada tujuan eksplisit; ditentukan setelah membaca hash.
+  const nextParam = safeNextPath(searchParams.get('next'), '');
   const [error, setError] = useState('');
   const startedRef = useRef(false);
 
@@ -52,30 +48,65 @@ export function AuthCallback() {
       setError('Supabase belum dikonfigurasi. Isi .env.local terlebih dahulu.');
       return;
     }
-    if (!code && !tokenHash) {
-      setError('Tautan tidak memuat kode verifikasi. Silakan minta tautan baru.');
+
+    // Implicit flow menaruh token di fragment (#access_token=...), bukan query.
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const accessToken = hashParams.get('access_token');
+    const refreshToken = hashParams.get('refresh_token');
+    const hashType = hashParams.get('type');
+    const hashError = hashParams.get('error_description') ?? hashParams.get('error');
+
+    if (!code && !tokenHash && !accessToken) {
+      setError(
+        hashError
+          ? friendlyAuthError(hashError)
+          : 'Tautan tidak memuat kode verifikasi. Silakan minta tautan baru.',
+      );
       return;
     }
 
+    const destination =
+      nextParam ||
+      (type === 'recovery' || hashType === 'recovery' || tokenHash || code || accessToken
+        ? '/atur-ulang-sandi'
+        : '/akun');
+
     const verify = async () => {
-      // token_hash tidak butuh PKCE verifier, jadi aman dibuka di perangkat lain.
-      const verifyError = tokenHash
-        ? (await supabase.auth.verifyOtp({ type: otpTypeFrom(type), token_hash: tokenHash })).error
-        : (await supabase.auth.exchangeCodeForSession(code as string)).error;
+      let verifyError: Error | null = null;
+
+      if (tokenHash) {
+        verifyError = (await supabase.auth.verifyOtp({ type: otpTypeFrom(type), token_hash: tokenHash })).error;
+      } else if (code) {
+        verifyError = (await supabase.auth.exchangeCodeForSession(code)).error;
+      } else if (accessToken && refreshToken) {
+        verifyError = (
+          await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+        ).error;
+      } else {
+        setError('Tautan tidak lengkap. Silakan minta tautan atur ulang baru.');
+        return;
+      }
 
       if (verifyError) {
         setError(friendlyAuthError(verifyError.message));
         return;
       }
 
-      router.replace(next);
-      router.refresh();
+      // Jangan biarkan token tertinggal di address bar atau riwayat browser.
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+
+      // Muat ulang penuh agar AuthProvider membaca sesi dari cookie yang baru
+      // ditulis setSession. Ini mencegah halaman tujuan sempat menampilkan
+      // "tautan tidak valid" karena state provider belum diperbarui.
+      window.location.replace(destination);
     };
 
     verify().catch(() => {
       setError('Tautan tidak valid atau sudah kedaluwarsa.');
     });
-  }, [code, tokenHash, type, next, router]);
+  }, [code, tokenHash, type, nextParam]);
 
   return (
     <div className={containerClass}>
