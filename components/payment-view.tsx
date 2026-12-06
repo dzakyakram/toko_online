@@ -160,7 +160,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
       </div>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section className="rounded-lg border border-ink/10 bg-cream-100 p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -319,7 +319,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
           </section>
         </div>
 
-        <aside className="lg:sticky lg:top-28 lg:h-fit">
+        <aside className="min-w-0 lg:sticky lg:top-28 lg:h-fit">
           <div className="rounded-lg border border-ink/10 bg-cream-100 p-6">
             <OrderSummary totals={totals} courierName={order.courier} />
             <div className="mt-6 border-t border-ink/10 pt-6">

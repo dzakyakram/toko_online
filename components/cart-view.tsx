@@ -70,7 +70,7 @@ export function CartView() {
         </div>
       ) : (
         <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
-          <div>
+          <div className="min-w-0">
             {/* Progres gratis ongkir */}
             <div className="mb-8 rounded-lg border border-terracotta/25 bg-terracotta/5 p-5">
               <p className="flex items-center gap-2 text-sm font-medium text-terracotta-dark">
@@ -203,7 +203,7 @@ export function CartView() {
           </div>
 
           {/* Ringkasan */}
-          <aside className="lg:sticky lg:top-28 lg:h-fit">
+          <aside className="min-w-0 lg:sticky lg:top-28 lg:h-fit">
             <div className="rounded-lg border border-ink/10 bg-cream-100 p-6">
               <OrderSummary totals={totals} courierName="Reguler" />
               <Link

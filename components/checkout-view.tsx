@@ -127,7 +127,7 @@ export function CheckoutView() {
       </div>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-10">
+        <div className="min-w-0 space-y-10">
           <section>
             <h2 className="mb-5 font-serif text-2xl">1. Informasi Kontak</h2>
             <div className="grid gap-4 rounded-lg border border-ink/10 bg-cream-100 p-5 sm:grid-cols-2">
@@ -284,7 +284,7 @@ export function CheckoutView() {
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-28 lg:h-fit">
+        <aside className="min-w-0 lg:sticky lg:top-28 lg:h-fit">
           <div className="rounded-lg border border-ink/10 bg-cream-100 p-6">
             <OrderSummary totals={totals} courierName={courier.name} />
             <div className="mt-6 border-t border-ink/10 pt-6">

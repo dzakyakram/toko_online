@@ -42,7 +42,7 @@ export function Header() {
         SERAT ALAMI, JAHITAN LOKAL · GRATIS ONGKIR DENGAN KODE KARSAFREESHIP
       </div>
       <header className="sticky top-0 z-50 border-b border-ink/10 bg-cream-50/95 backdrop-blur">
-        <div className={`${containerClass} flex h-[74px] items-center gap-6`}>
+        <div className={`${containerClass} flex h-[74px] items-center gap-2 sm:gap-6`}>
           <button
             type="button"
             aria-label="Buka menu"
@@ -97,7 +97,7 @@ export function Header() {
             <Link
               href="/wishlist"
               aria-label={`Wishlist, ${wishlistCount} produk`}
-              className="relative grid size-11 place-items-center rounded-full text-ink-soft transition hover:bg-cream-200 hover:text-terracotta"
+              className="relative hidden size-11 place-items-center rounded-full text-ink-soft transition hover:bg-cream-200 hover:text-terracotta min-[360px]:grid"
             >
               <Heart size={20} />
               {wishlistCount > 0 && (
@@ -151,13 +151,22 @@ export function Header() {
                 </Link>
               ))}
             </nav>
-            <Link
-              href="/akun"
-              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-terracotta"
-              onClick={() => setMenuOpen(false)}
-            >
-              Akun Saya <span aria-hidden>→</span>
-            </Link>
+            <div className="mt-6 flex flex-col gap-3 text-sm font-semibold text-terracotta">
+              <Link
+                href="/akun"
+                className="inline-flex items-center gap-2"
+                onClick={() => setMenuOpen(false)}
+              >
+                Akun Saya <span aria-hidden>→</span>
+              </Link>
+              <Link
+                href="/wishlist"
+                className="inline-flex items-center gap-2"
+                onClick={() => setMenuOpen(false)}
+              >
+                Wishlist <span aria-hidden>→</span>
+              </Link>
+            </div>
             <form
               className="mt-8 flex items-center border-b border-ink/30 pb-2"
               onSubmit={(event) => {
