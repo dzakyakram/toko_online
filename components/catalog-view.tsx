@@ -259,7 +259,7 @@ export function CatalogView() {
           </div>
         </aside>
 
-        <div>
+        <div className="min-w-0">
           <p className="mb-5 text-xs text-ink-muted">
             Menampilkan {filtered.length === 0 ? 0 : start + 1}–
             {Math.min(start + PER_PAGE, filtered.length)} dari {filtered.length} busana
@@ -290,7 +290,7 @@ export function CatalogView() {
           )}
 
           {totalPages > 1 && (
-            <nav className="mt-14 flex items-center justify-center gap-2" aria-label="Paginasi katalog">
+            <nav className="mt-14 flex flex-wrap items-center justify-center gap-2" aria-label="Paginasi katalog">
               <button
                 type="button"
                 disabled={page === 1}
