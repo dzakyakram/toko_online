@@ -34,11 +34,16 @@ export const COURIERS = [
 ];
 
 export const PAYMENT_METHODS: { id: PaymentMethod; name: string; description: string; available?: boolean }[] = [
-  { id: 'va_bca', name: 'Virtual Account BCA', description: 'Transfer ke nomor VA BCA', available: true },
-  { id: 'qris', name: 'QRIS', description: 'Scan QR dengan aplikasi pembayaran', available: true },
-  { id: 'va_lain', name: 'Virtual Account Lainnya', description: 'Mandiri, BNI, dan BRI' },
-  { id: 'kartu', name: 'Kartu Kredit / Debit', description: 'Tampilan demo saja' },
-  { id: 'cod', name: 'Bayar di Tempat (COD)', description: 'Tampilan demo saja' },
+  {
+    id: 'midtrans',
+    name: 'Midtrans (QRIS / Virtual Account / E-Wallet)',
+    description: 'Bayar lewat Midtrans Snap. Nominal tagihan sesuai total pesanan.',
+    available: true,
+  },
+  { id: 'va_bca', name: 'Virtual Account BCA', description: 'Pilihan lama (simulasi), gunakan Midtrans.' },
+  { id: 'qris', name: 'QRIS', description: 'Pilihan lama (simulasi), gunakan Midtrans.' },
+  { id: 'kartu', name: 'Kartu Kredit / Debit', description: 'Tersedia melalui Midtrans' },
+  { id: 'cod', name: 'Bayar di Tempat (COD)', description: 'Belum tersedia' },
 ];
 
 export const VOUCHERS = {

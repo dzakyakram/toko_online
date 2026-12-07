@@ -4,8 +4,11 @@ import { products } from '@/data/products';
 import { calculateTotals, generateOrderId, getCourier, getProduct } from '@/lib/pricing';
 import { addressText, mapAddress, mapCartItem, mapOrder } from '@/lib/supabase/mappers';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createOrderSchema } from '@/lib/validation';
-import type { CheckResult, Order } from '@/lib/types';
+import { createSnapTransaction, fetchMidtransStatus, mapMidtransStatus } from '@/lib/midtrans/server';
+import { isOrderExpired } from '@/lib/orders';
+import type { Order, PaymentSyncResult } from '@/lib/types';
 
 async function currentUser() {
   const supabase = createSupabaseServerClient();
@@ -14,6 +17,53 @@ async function currentUser() {
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Silakan masuk terlebih dahulu.');
   return { supabase, user };
+}
+
+async function loadOrderOwned(supabase: ReturnType<typeof createSupabaseServerClient>, orderId: string) {
+  const { data: row, error } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row) return null;
+  const { data: itemRows, error: itemError } = await supabase
+    .from('order_items')
+    .select('*')
+    .eq('order_id', orderId);
+  if (itemError) throw new Error(itemError.message);
+  return mapOrder(row, (itemRows ?? []).map(mapCartItem));
+}
+
+/** Buat transaksi Midtrans Snap untuk order yang sudah ada. Nominal = total order (server). */
+export async function createMidtransPayment(orderId: string): Promise<{ token: string; redirectUrl: string }> {
+  const { supabase } = await currentUser();
+  const order = await loadOrderOwned(supabase, orderId);
+  if (!order) throw new Error('Pesanan tidak ditemukan.');
+  if (order.status === 'dibayar') throw new Error('Pesanan ini sudah dibayar.');
+  if (order.status === 'kedaluwarsa' || isOrderExpired(order)) {
+    throw new Error('Batas waktu pembayaran sudah lewat. Silakan buat pesanan baru.');
+  }
+  if (order.paymentToken) return { token: order.paymentToken, redirectUrl: order.paymentRedirectUrl ?? '' };
+
+  // Kirim satu baris item agar gross_amount selalu persis sama dengan total order (sumber kebenaran).
+  const snap = await createSnapTransaction({
+    orderId: order.id,
+    grossAmount: order.total,
+    customer: { name: order.customer.name, email: order.customer.email, phone: order.customer.phone },
+    items: [
+      {
+        id: order.id,
+        name: `Pesanan KARSA (${order.items.reduce((a, i) => a + i.qty, 0)} item)`,
+        price: order.total,
+        quantity: 1,
+      },
+    ],
+  });
+
+  const { error } = await supabase.rpc('set_order_payment_token', {
+    p_order_id: order.id,
+    p_token: snap.token,
+    p_redirect_url: snap.redirect_url,
+  });
+  if (error) throw new Error(error.message);
+  return { token: snap.token, redirectUrl: snap.redirect_url };
 }
 
 /** Total dihitung ulang di server dari cart_items + data/products.ts; nilai dari klien tidak dipercaya. */
@@ -92,27 +142,40 @@ export async function createOrder(input: unknown): Promise<Order> {
   return mapOrder(savedOrder ?? orderRow, (savedItems ?? []).map(mapCartItem));
 }
 
-export async function checkPayment(orderId: string): Promise<CheckResult> {
+/** Sinkronkan status dari Midtrans (server-side) lalu terapkan lewat RPC. */
+export async function syncPaymentStatus(orderId: string): Promise<PaymentSyncResult> {
   const { supabase } = await currentUser();
-  const { data, error } = await supabase.rpc('check_payment', { p_order_id: orderId });
+  const order = await loadOrderOwned(supabase, orderId);
+  if (!order) return 'tidak_ditemukan';
+  if (order.status === 'dibayar') return 'dibayar';
+  if (order.status === 'kedaluwarsa') return 'kedaluwarsa';
+
+  const status = await fetchMidtransStatus(orderId);
+  const gross = Math.round(Number(status.gross_amount));
+  if (!Number.isFinite(gross) || gross !== order.total) {
+    throw new Error('Nominal pembayaran dari Midtrans tidak sesuai dengan total pesanan.');
+  }
+  const mapped = mapMidtransStatus(status);
+  if (mapped === 'pending' || mapped === 'gagal') return mapped === 'gagal' ? 'gagal' : 'menunggu_pembayaran';
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.rpc('apply_payment_result', {
+    p_order_id: orderId,
+    p_status: mapped,
+    p_payment_ref: status.transaction_id ?? null,
+    p_paid_at: status.settlement_time ?? status.transaction_time ?? null,
+    p_expected_total: order.total,
+  });
   if (error) throw new Error(error.message);
   const value = String(data ?? '');
-  return value === 'lunas' || value === 'belum' || value === 'tidak_ditemukan'
-    ? value
-    : 'tidak_ditemukan';
+  if (value === 'dibayar') return 'dibayar';
+  if (value === 'kedaluwarsa') return 'kedaluwarsa';
+  return 'menunggu_pembayaran';
 }
 
 export async function getOrder(orderId: string): Promise<Order | null> {
   const { supabase } = await currentUser();
-  const { data: row, error } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!row) return null;
-  const { data: itemRows, error: itemError } = await supabase
-    .from('order_items')
-    .select('*')
-    .eq('order_id', orderId);
-  if (itemError) throw new Error(itemError.message);
-  return mapOrder(row, (itemRows ?? []).map(mapCartItem));
+  return loadOrderOwned(supabase, orderId);
 }
 
 export async function listOrders(): Promise<Order[]> {
@@ -140,3 +203,4 @@ export async function listOrders(): Promise<Order[]> {
     ),
   );
 }
+

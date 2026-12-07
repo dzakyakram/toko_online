@@ -53,7 +53,7 @@ export const addressSchema = z.object({
 export const createOrderSchema = z.object({
   addressId: z.string().uuid('Pilih alamat pengiriman terlebih dahulu.'),
   courierId: z.string().min(1, 'Pilih kurir terlebih dahulu.'),
-  paymentMethod: z.enum(['va_bca', 'qris']),
+  paymentMethod: z.enum(['midtrans']),
   voucher: z.string().optional(),
   courierNote: z.string().trim().max(200, 'Catatan kurir maksimal 200 karakter.').optional(),
 });

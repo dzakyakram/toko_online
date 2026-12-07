@@ -32,7 +32,7 @@ export type CartItem = {
   qty: number;
 };
 
-export type PaymentMethod = 'va_bca' | 'qris' | 'va_lain' | 'kartu' | 'cod';
+export type PaymentMethod = 'va_bca' | 'qris' | 'va_lain' | 'kartu' | 'cod' | 'midtrans';
 
 export type OrderStatus = 'menunggu_pembayaran' | 'dibayar' | 'kedaluwarsa';
 
@@ -51,6 +51,8 @@ export type Order = {
   paidAt?: string;
   paymentRef?: string;
   checkCount: number;
+  paymentToken?: string;
+  paymentRedirectUrl?: string;
   customer: {
     name: string;
     email: string;
@@ -97,4 +99,4 @@ export type AccountData = {
   wishlist: string[];
 };
 
-export type CheckResult = 'belum' | 'lunas' | 'tidak_ditemukan';
+export type PaymentSyncResult = 'dibayar' | 'menunggu_pembayaran' | 'kedaluwarsa' | 'gagal' | 'tidak_ditemukan';

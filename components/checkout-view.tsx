@@ -22,7 +22,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useCartStore } from '@/store/cart';
 
-type CheckoutPayment = 'va_bca' | 'qris';
+type CheckoutPayment = 'midtrans';
 
 export function CheckoutView() {
   const router = useRouter();
@@ -33,7 +33,7 @@ export function CheckoutView() {
   const [addressId, setAddressId] = useState('');
   const [courierNote, setCourierNote] = useState('');
   const [courierId, setCourierId] = useState('promo');
-  const [paymentMethod, setPaymentMethod] = useState<CheckoutPayment>('va_bca');
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPayment>('midtrans');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Mencegah efek "keranjang kosong" mengalihkan ke /keranjang setelah pesanan dibuat.
@@ -76,7 +76,7 @@ export function CheckoutView() {
       return;
     }
     if (!PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.available) {
-      setError('Metode pembayaran ini belum tersedia pada simulasi.');
+      setError('Metode pembayaran ini belum tersedia.');
       return;
     }
 
@@ -227,7 +227,7 @@ export function CheckoutView() {
                     disabled={!method.available}
                     checked={paymentMethod === method.id}
                     onChange={() => {
-                      if (method.id === 'va_bca' || method.id === 'qris') setPaymentMethod(method.id);
+                      if (method.id === 'midtrans') setPaymentMethod(method.id);
                     }}
                     className="size-4 accent-terracotta"
                   />
@@ -235,7 +235,7 @@ export function CheckoutView() {
                     <span className="block text-sm font-medium">{method.name}</span>
                     <span className="mt-0.5 block text-xs text-ink-muted">{method.description}</span>
                   </span>
-                  {!method.available && <span className="text-xs text-ink-muted">Segera hadir</span>}
+                  {!method.available && <span className="text-xs text-ink-muted">Belum tersedia</span>}
                   {method.available && <span className="text-xs text-terracotta">Tersedia</span>}
                 </label>
               ))}
@@ -266,11 +266,11 @@ export function CheckoutView() {
 
           <div className="rounded-lg bg-cream-100 p-5 text-sm text-ink-soft">
             <p className="flex items-center gap-2 font-medium text-ink">
-              <ShieldCheck size={18} className="text-terracotta" /> Pembayaran aman (simulasi)
+              <ShieldCheck size={18} className="text-terracotta" /> Pembayaran aman lewat Midtrans
             </p>
             <p className="mt-2 text-xs leading-relaxed">
-              Tidak ada data kartu atau dana nyata yang disimpan. Butuh bantuan ukuran? Hubungi
-              konsultasi via{' '}
+              Nominal pembayaran dibuat sesuai total pesanan. Untuk demo tugas, gunakan mode sandbox
+              Midtrans (tanpa uang nyata). Butuh bantuan ukuran? Hubungi konsultasi via{' '}
               <a
                 href="https://wa.me/6282181472950"
                 target="_blank"
@@ -303,7 +303,7 @@ export function CheckoutView() {
               <ArrowLeft size={14} /> Kembali ke keranjang
             </Link>
             <p className="mt-4 flex items-center justify-center gap-1 text-center text-xs text-ink-muted">
-              <Check size={13} /> Belum ada pembayaran nyata yang diproses.
+              <Check size={13} /> Nominal pembayaran otomatis sesuai total pesanan.
             </p>
           </div>
         </aside>

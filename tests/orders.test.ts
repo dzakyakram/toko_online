@@ -19,9 +19,10 @@ function order(
 }
 
 describe('paymentWindowMs', () => {
-  it('memakai 30 menit untuk QRIS dan 24 jam untuk VA BCA', () => {
+  it('memakai 30 menit untuk QRIS dan 24 jam untuk VA BCA / Midtrans', () => {
     expect(paymentWindowMs('qris')).toBe(30 * MINUTE);
     expect(paymentWindowMs('va_bca')).toBe(24 * HOUR);
+    expect(paymentWindowMs('midtrans')).toBe(24 * HOUR);
   });
 });
 
@@ -36,19 +37,20 @@ describe('isOrderExpired', () => {
   it('QRIS kedaluwarsa setelah 30 menit', () => {
     const qris = order({ paymentMethod: 'qris' });
     expect(isOrderExpired(qris, created + 29 * MINUTE)).toBe(false);
-    expect(isOrderExpired(qris, created + 30 * MINUTE)).toBe(false);
+    expect(isOrderExpired(qris, created + 30 * MINUTE)).toBe(true);
     expect(isOrderExpired(qris, created + 30 * MINUTE + 1)).toBe(true);
   });
 
-  it('VA BCA kedaluwarsa setelah 24 jam', () => {
+  it('VA BCA dan Midtrans kedaluwarsa setelah 24 jam', () => {
     const va = order({ paymentMethod: 'va_bca' });
     expect(isOrderExpired(va, created + 23 * HOUR)).toBe(false);
     expect(isOrderExpired(va, created + 24 * HOUR + 1)).toBe(true);
+    expect(isOrderExpired(order({ paymentMethod: 'midtrans' }), created + 24 * HOUR + 1)).toBe(true);
   });
 
-  it('pesanan yang sudah dibayar atau ditandai kedaluwarsa tidak dihitung ulang', () => {
+  it('pesanan yang sudah dibayar tidak dihitung kedaluwarsa, status kedaluwarsa tetap kedaluwarsa', () => {
     expect(isOrderExpired(order({ status: 'dibayar' }), created + 48 * HOUR)).toBe(false);
-    expect(isOrderExpired(order({ status: 'kedaluwarsa' }), created + 48 * HOUR)).toBe(false);
+    expect(isOrderExpired(order({ status: 'kedaluwarsa' }), created)).toBe(true);
   });
 
   it('mengabaikan tanggal yang tidak valid', () => {

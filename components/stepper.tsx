@@ -2,10 +2,10 @@ const STEPS = ['Keranjang', 'Pengiriman & Bayar', 'Selesai'];
 
 export function Stepper({
   active,
-  simulation = false,
+  note,
 }: {
   active: 1 | 2 | 3;
-  simulation?: boolean;
+  note?: string;
 }) {
   return (
     <div>
@@ -35,9 +35,9 @@ export function Stepper({
                   }`}
                 >
                   {label}
-                  {simulation && step === 2 && (
+                  {note && step === 2 && (
                     <span className="ml-1.5 rounded-full bg-terracotta/10 px-1.5 py-0.5 text-[11px] font-medium text-terracotta">
-                      SIMULASI
+                      {note}
                     </span>
                   )}
                 </span>

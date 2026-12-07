@@ -43,7 +43,12 @@ export function SuccessView({ orderId }: { orderId: string }) {
     return <div className={`${containerClass} py-16 text-sm text-ink-muted`}>Mengecek status pembayaran...</div>;
   }
 
-  const methodLabel = order.paymentMethod === 'qris' ? 'QRIS' : 'Virtual Account BCA';
+  const methodLabel =
+    order.paymentMethod === 'qris'
+      ? 'QRIS'
+      : order.paymentMethod === 'va_bca'
+        ? 'Virtual Account BCA'
+        : 'Midtrans';
   const firstName = order.customer.name.trim().split(/\s+/)[0] || 'Pelanggan KARSA';
 
   return (
@@ -79,10 +84,10 @@ export function SuccessView({ orderId }: { orderId: string }) {
             <h2 className="mt-5 font-serif text-2xl">Pembayaran dikonfirmasi</h2>
             <p className="mt-2 text-sm text-ink-soft">
               Pesananmu sedang disiapkan oleh studio. Kami akan mengirim kabar melalui email dan
-              WhatsApp (simulasi).
+              WhatsApp.
             </p>
             <p className="mt-4 inline-block rounded-full bg-cream-50 px-4 py-1.5 text-xs text-terracotta">
-              Ini adalah simulasi — tidak ada dana nyata yang dipindahkan.
+              Pembayaran diproses lewat Midtrans (mode sandbox untuk demo tugas).
             </p>
           </section>
 
@@ -95,7 +100,7 @@ export function SuccessView({ orderId }: { orderId: string }) {
                 ['Referensi Pembayaran', order.paymentRef ?? '-'],
                 ['Total Dibayar', formatRupiah(order.total)],
                 ['Nomor Pesanan', order.id],
-                ['Status', 'Dibayar (simulasi)'],
+                ['Status', 'Dibayar'],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-ink-muted">{label}</dt>

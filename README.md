@@ -1,6 +1,6 @@
-# KARSA — Prototipe E-commerce Busana Serat Alami
+﻿# KARSA — Prototipe E-commerce Busana Serat Alami
 
-Prototipe website e-commerce KARSA untuk tugas kuliah. Semua transaksi tetap **simulasi**: tidak ada uang nyata dan tidak ada payment gateway. Produk disimpan statis di `data/products.ts`, sedangkan akun, alamat, keranjang, wishlist, dan pesanan disimpan di **Supabase** (Postgres + Auth). Tamu tetap bisa menjelajah, menambah ke keranjang, dan menyimpan wishlist secara lokal; checkout mewajibkan login.
+Prototipe website e-commerce KARSA untuk tugas kuliah. Produk disimpan statis di `data/products.ts`, sedangkan akun, alamat, keranjang, wishlist, dan pesanan disimpan di **Supabase** (Postgres + Auth). Pembayaran memakai **Midtrans Snap** (mode sandbox untuk demo) sehingga nominal QRIS/Virtual Account/e-wallet otomatis sama dengan total pesanan dan tidak ada uang nyata yang berpindah. Tamu tetap bisa menjelajah, menambah ke keranjang, dan menyimpan wishlist secara lokal; checkout mewajibkan login.
 
 ## Tech Stack
 
@@ -13,6 +13,7 @@ Prototipe website e-commerce KARSA untuk tugas kuliah. Semua transaksi tetap **s
 | Ikon | lucide-react |
 | State klien | Zustand dengan middleware `persist` |
 | Auth & database | Supabase Auth + Postgres + RLS |
+| Pembayaran | Midtrans Snap (sandbox/production lewat env) |
 | Validasi | Zod |
 | Data produk | `data/products.ts` (30 produk) |
 | Deploy | Vercel |
@@ -20,26 +21,37 @@ Prototipe website e-commerce KARSA untuk tugas kuliah. Semua transaksi tetap **s
 ## Menyiapkan Supabase
 
 1. Buat project baru di [supabase.com](https://supabase.com), pilih region terdekat (Singapore).
-2. Buka **SQL Editor**, jalankan seluruh isi `supabase/migrations/0001_init.sql`. Skrip ini membuat tabel `profiles`, `addresses`, `cart_items`, `wishlist_items`, `orders`, `order_items`, trigger profil otomatis, RLS, `GRANT` untuk peran `authenticated`, dan fungsi simulasi pembayaran `check_payment`. RLS membatasi setiap baris milik pengguna, sedangkan `GRANT` memberi izin dasar tabel — keduanya diperlukan.
+2. Buka **SQL Editor**, jalankan `supabase/migrations/0001_init.sql`, lalu `supabase/migrations/0002_midtrans.sql`.
+   - `0001` membuat tabel `profiles`, `addresses`, `cart_items`, `wishlist_items`, `orders`, `order_items`, trigger profil otomatis, RLS, `GRANT` untuk peran `authenticated`, dan fungsi simulasi lama `check_payment`.
+   - `0002` menambah kolom token Midtrans serta RPC `set_order_payment_token` dan `apply_payment_result`. Status pembayaran hanya berubah lewat RPC ini (security definer), bukan update langsung dari klien.
+   - RLS membatasi setiap baris milik pengguna, sedangkan `GRANT` memberi izin dasar tabel — keduanya diperlukan.
 3. Buka **Authentication → Providers → Email**, lalu **matikan Confirm email** agar pendaftaran langsung masuk tanpa verifikasi email.
 4. Buka **Authentication → URL Configuration**, tambahkan:
    - `http://localhost:3000/auth/callback`
    - `https://domain-produksi-kamu/auth/callback`
-5. Buka **Project Settings → API**, salin **Project URL** dan **anon/publishable key**.
+5. Buka **Project Settings → API**, salin **Project URL**, **anon/publishable key**, dan **service_role key**.
 6. Salin `.env.example` menjadi `.env.local`, lalu isi:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+
+# Midtrans (sandbox)
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxx
+NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxx
+NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=false
+
+# Server-only: dipakai webhook & sinkronisasi status, jangan pernah NEXT_PUBLIC_*
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 ```
 
-Jangan pernah memakai **service role key** di aplikasi, di `.env` yang ikut ter-commit, atau sebagai variabel `NEXT_PUBLIC_*`. Kunci itu melewati RLS.
+Jangan pernah menaruh **service role key** atau **Midtrans server key** di `.env` yang ikut ter-commit maupun di variabel `NEXT_PUBLIC_*`. service role key melewati RLS dan server key bisa membuat transaksi atas nama merchant.
 
 7. Jalankan aplikasi, buka `/daftar`, lalu buat akunmu sendiri. Tidak ada akun demo bawaan; setiap akun baru otomatis mendapat baris `profiles` lewat trigger `handle_new_user`.
 
    Akun juga bisa dibuat lewat **Authentication → Users → Add user**, tetapi pendaftaran lewat `/daftar` lebih mudah karena nama dan nomor WhatsApp langsung masuk ke profil.
 
-Jika `.env.local` belum diisi, halaman publik tetap tampil, tetapi halaman yang butuh akun akan mengarah ke `/masuk` dengan pemberitahuan konfigurasi.
+Jika `.env.local` belum diisi, halaman publik tetap tampil, tetapi halaman yang butuh akun akan mengarah ke `/masuk` dengan pemberitahuan konfigurasi. Halaman pembayaran akan menampilkan pesan konfigurasi bila kunci Midtrans belum diisi.
 
 ### Alur atur ulang kata sandi
 
@@ -56,6 +68,18 @@ Karena token berada di URL, tautan tetap bisa dibuka di browser/perangkat lain. 
 ```
 
 Pastikan `/auth/callback` sudah ada di daftar **Redirect URLs** Supabase.
+
+## Menyiapkan Midtrans (Sandbox)
+
+1. Daftar/login ke [dashboard Midtrans](https://dashboard.midtrans.com), pastikan berada di mode **Sandbox**.
+2. Buka **Settings → Access Keys**, salin **Server Key** dan **Client Key** sandbox ke `.env.local` (lihat contoh di atas).
+3. Buka **Settings → Payment Notification URL**, isi:
+   - lokal: butuh tunnel publik (mis. ngrok) → `https://<tunnel>/api/payments/midtrans/notify`
+   - produksi: `https://domain-kamu/api/payments/midtrans/notify`
+4. Untuk mode produksi, ganti kunci sandbox dengan kunci production dan set `NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=true`.
+5. Uji pembayaran dengan simulator sandbox Midtrans (QRIS/VA/e-wallet uji). Nominal akan otomatis sama dengan total pesanan.
+
+Catatan: status order diperbarui lewat notifikasi server (webhook) yang memverifikasi `signature_key` SHA512 dan mencocokkan nominal dengan total order, lalu memanggil RPC `apply_payment_result`. Halaman pembayaran juga menyediakan tombol **Cek Status Pembayaran** yang mengambil status langsung dari API Midtrans sebagai cadangan bila webhook belum masuk.
 
 ## Menjalankan Proyek
 
@@ -77,9 +101,10 @@ Pemeriksaan kode:
 npm run lint
 npm run typecheck
 npm test
+npm run build
 ```
 
-`npm test` menjalankan Vitest untuk perhitungan harga & voucher, format rupiah/tanggal/hitung mundur, data produk, store tamu, serta validasi auth/alamat/pesanan dan keamanan parameter `?next=`.
+`npm test` menjalankan Vitest untuk perhitungan harga & voucher, format rupiah/tanggal/hitung mundur, data produk, store tamu, pemetaan status Midtrans, serta validasi auth/alamat/pesanan dan keamanan parameter `?next=`.
 
 ## Halaman
 
@@ -95,7 +120,7 @@ npm test
 | Lupa kata sandi | `/lupa-sandi` | Publik |
 | Atur ulang kata sandi | `/atur-ulang-sandi` | Tautan email |
 | Checkout | `/checkout` | Wajib login |
-| Pembayaran VA BCA / QRIS | `/pembayaran/[orderId]` | Wajib login |
+| Pembayaran (Midtrans Snap) | `/pembayaran/[orderId]` | Wajib login |
 | Konfirmasi Berhasil | `/pesanan/[orderId]/berhasil` | Wajib login |
 | Pesanan Saya | `/pesanan` | Wajib login |
 | Akun Saya | `/akun` | Wajib login |
@@ -116,7 +141,7 @@ Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/
   - `KARSAFREESHIP` — ongkir menjadi Rp 0 untuk kurir Promo (hemat Rp 22.000).
   - `KARSA10` — diskon 10% dari subtotal.
 - **Kurir:** Promo Bebas Ongkir Reguler (Rp 22.000), SiCepat (Rp 18.000), GoSend/GrabExpress (Rp 35.000), J&T Cargo (Rp 25.000).
-- **Metode bayar yang dapat dipilih:** Virtual Account BCA dan QRIS. Metode lain ditampilkan sebagai "Segera hadir".
+- **Metode bayar:** Midtrans Snap — di dalam popup tersedia QRIS, Virtual Account, e-wallet, dan metode lain yang diaktifkan di dashboard Midtrans. Nominal ditentukan server dari total pesanan, bukan dari klien.
 - **Lupa kata sandi:** halaman `/lupa-sandi` memakai `resetPasswordForEmail` dengan implicit flow, sehingga tautan bawaan Supabase bisa dibuka lintas browser/perangkat tanpa perlu mengedit template. Agar tautan benar-benar terkirim, isi **Authentication → SMTP Settings** dengan SMTP sendiri; tanpa SMTP, Supabase memakai layanan email bawaan yang punya batas kirim ketat. Gunakan alamat aktif (misalnya Gmail) saat menguji alur ini.
 
 ## Skenario Demo Singkat
@@ -126,13 +151,22 @@ Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/
 3. Keranjang → ubah jumlah, pakai voucher `KARSAFREESHIP`, lihat total.
 4. **Lanjut ke Checkout** → diarahkan ke `/masuk?next=/checkout` bila belum login.
 5. Masuk dengan akun yang sudah dibuat → keranjang tamu otomatis digabung ke keranjang akun.
-6. Checkout → pilih alamat (tambahkan dulu di `/akun/alamat` bila kosong), pilih kurir dan metode (VA BCA atau QRIS) → **Bayar Sekarang**.
-7. Halaman pembayaran → klik **Cek Status Pembayaran**:
-   - Klik pertama: muncul pesan "Belum ada pembayaran diterima".
-   - Klik kedua: pembayaran lunas dan diarahkan ke halaman konfirmasi.
-8. Halaman konfirmasi → keranjang akun sudah kosong → tombol **Lihat Pesanan** / **Lanjut Belanja**.
+6. Checkout → pilih alamat (tambahkan dulu di `/akun/alamat` bila kosong), pilih kurir, lalu **Bayar Sekarang**.
+7. Halaman pembayaran → klik **Bayar Sekarang** untuk membuka popup Midtrans Snap → pilih QRIS/VA/e-wallet uji → selesaikan pembayaran di simulator sandbox.
+8. Status diperbarui otomatis lewat webhook (atau klik **Cek Status Pembayaran**) → halaman konfirmasi menampilkan pesanan lunas.
+9. Halaman konfirmasi → keranjang akun sudah kosong → tombol **Lihat Pesanan** / **Lanjut Belanja**.
 
 Pesanan tersimpan di akun, bukan di browser. Setelah logout, keranjang di memori dikosongkan, tetapi data keranjang, wishlist, alamat, dan pesanan tetap aman di database.
+
+## Alur Pembayaran Midtrans
+
+1. User checkout → server membuat order dan menghitung total dari `cart_items` + `data/products.ts`.
+2. Server membuat transaksi Midtrans Snap dengan `gross_amount = total order` dan menyimpan token ke order lewat RPC `set_order_payment_token`.
+3. User menekan **Bayar Sekarang** → popup Snap terbuka (QRIS/VA/e-wallet).
+4. Nominal tagihan otomatis sesuai total pesanan.
+5. Midtrans mengirim notifikasi ke `POST /api/payments/midtrans/notify`.
+6. Webhook memverifikasi signature SHA512, mencocokkan `gross_amount` dengan total order, lalu memanggil RPC `apply_payment_result` (idempoten).
+7. Halaman pembayaran memantau status dan mengarahkan ke halaman berhasil setelah lunas.
 
 ## Aturan Harga
 
@@ -149,39 +183,42 @@ biaya jasa = Rp 0
 
 Contoh: dua item Rp 349.000 + Rp 389.000 dengan `KARSAFREESHIP` → total **Rp 738.000** di keranjang, checkout, pembayaran, dan konfirmasi.
 
-Nomor VA contoh: `80777 0000 0000 0000`. Format ID pesanan: `KRS-DEMO-DDMMYY-XXX`. Referensi bayar: `PAY-DEMO-XXXXXX`.
+Format ID pesanan: `KRS-DEMO-DDMMYY-XXX`. Referensi bayar diisi dari `transaction_id` Midtrans saat pembayaran terverifikasi.
 
 ## Struktur Proyek
 
 ```
-app/                  # halaman, route auth callback, dan server actions
+app/                  # halaman, route auth callback, API webhook, dan server actions
 components/           # Header, Footer, auth, alamat, checkout, pembayaran, dll.
 data/products.ts      # 30 produk + helper kategori
 data/journal.ts       # 4 tulisan Jurnal Studio
 hooks/use-auth.ts     # hook sesi dari AuthProvider
-lib/supabase/         # klien browser/server, middleware, mapper
+lib/supabase/         # klien browser/server/admin, middleware, mapper
+lib/midtrans/         # konfigurasi Snap, pembuatan transaksi, verifikasi webhook
 lib/                  # types, constants, format, pricing, styles, validation
 store/                # cart & wishlist tamu (akun tersinkron ke Supabase)
-supabase/migrations/  # skema database, trigger, RLS, fungsi pembayaran
+supabase/migrations/  # skema database, trigger, RLS, RPC pembayaran
 tests/                # tes otomatis (Vitest)
 ```
 
 ## Keamanan
 
 - Semua tabel memakai RLS. Pengguna hanya bisa membaca dan mengubah baris miliknya (`auth.uid()`).
-- Tabel `orders` sengaja tidak punya kebijakan `update`; status pembayaran hanya berubah lewat fungsi `check_payment` (security definer) yang memverifikasi kepemilikan pesanan.
+- Tabel `orders` sengaja tidak punya kebijakan `update`; status pembayaran hanya berubah lewat RPC security definer (`apply_payment_result`) yang dipanggil server setelah verifikasi Midtrans.
+- RPC `apply_payment_result` hanya dieksekusi oleh `service_role`; `set_order_payment_token` hanya oleh pemilik pesanan.
+- Webhook Midtrans memverifikasi signature SHA512 dan mencocokkan nominal dengan total order sebelum mengubah status.
 - Total pesanan dihitung ulang di server; input klien hanya menentukan alamat, kurir, voucher, dan metode bayar.
 - Parameter `?next=` hanya menerima jalur internal untuk mencegah open redirect.
 - Pesan gagal login selalu "Email atau kata sandi salah" agar tidak membocorkan email terdaftar.
 
 ## Catatan
 
-- Semua halaman pembayaran memuat label bahwa ini simulasi.
+- Pembayaran berjalan di **mode sandbox Midtrans** untuk demo; tidak ada uang nyata. Untuk produksi, ganti kunci dan set `NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION=true` serta daftarkan Notification URL produksi.
 - Halaman konfirmasi hanya bisa dibuka bila status pesanan `dibayar`; jika belum, akan dialihkan ke halaman pembayaran.
 - Foto berasal dari Unsplash dan diakses lewat `next/image` dengan `remotePatterns` di `next.config.mjs`. Butuh koneksi internet.
 - Jika lupa kata sandi, tautan reset memakai email Supabase. Pastikan `/auth/callback` sudah masuk allowlist. Aplikasi memakai implicit flow agar tautan bawaan tetap bisa dibuka lintas perangkat; lihat **Alur atur ulang kata sandi**.
-- Data produk dan stok tetap statis di `data/products.ts`; tidak ada tabel produk/stok di database. Stok hanya dipakai untuk tampilan dan validasi, dan **tidak berkurang** setelah pembelian karena transaksi hanya simulasi.
-- Hitung mundur pembayaran juga hanya untuk tampilan: QRIS 30 menit, VA BCA 24 jam. Setelah lewat, pesanan ditandai **Kedaluwarsa** di UI dan tombol konfirmasi dinonaktifkan; kolom `status` di database tidak diubah.
+- Data produk dan stok tetap statis di `data/products.ts`; tidak ada tabel produk/stok di database. Stok hanya dipakai untuk tampilan dan validasi, dan **tidak berkurang** setelah pembelian.
+- Hitung mundur pembayaran hanya untuk tampilan: pesanan baru memakai jendela 24 jam (default kedaluwarsa Snap), sedangkan data lama QRIS 30 menit dan VA BCA 24 jam. Setelah lewat, pesanan ditandai **Kedaluwarsa** di UI dan tombol bayar dinonaktifkan. Status `kedaluwarsa` juga bisa masuk dari webhook Midtrans (`transaction_status = expire`).
 
 ## Animasi
 
@@ -190,6 +227,14 @@ tests/                # tes otomatis (Vitest)
 - **Motion**: animasi masuk dan hover kartu (`components/reveal.tsx`, `product-card.tsx`).
 - Semua animasi menghormati pengaturan *reduced motion*.
 
+## Catatan Perbaikan (v1.5)
+
+- Pembayaran simulasi diganti **Midtrans Snap** (sandbox): popup QRIS/VA/e-wallet dengan nominal otomatis dari total pesanan.
+- Webhook `POST /api/payments/midtrans/notify` memverifikasi signature dan nominal, lalu memperbarui status lewat RPC `apply_payment_result` (idempoten).
+- Server action `createMidtransPayment` membuat/mengambil ulang token Snap; halaman pembayaran punya tombol sinkronisasi status.
+- Migrasi `0002_midtrans.sql` menambah kolom token dan mengunci hak eksekusi RPC pembayaran.
+- Update `.env.example` dan README untuk kunci Midtrans serta `SUPABASE_SERVICE_ROLE_KEY` (server-only).
+
 ## Catatan Perbaikan (v1.4)
 
 - Login sungguhan dengan Supabase Auth: masuk, daftar, lupa sandi, atur ulang sandi, dan callback email.
@@ -197,7 +242,6 @@ tests/                # tes otomatis (Vitest)
 - Profil, alamat, keranjang, wishlist, dan pesanan tersimpan per akun di Postgres dengan RLS.
 - Keranjang tamu digabung ke keranjang akun saat login.
 - Checkout memakai alamat tersimpan dan membuat pesanan lewat server action.
-- Pembayaran simulasi lewat RPC `check_payment`: klik pertama belum, klik kedua lunas.
 - Sapaan halaman konfirmasi memakai nama penerima dari pesanan, bukan nama tetap.
 
 ## Catatan Perbaikan (v1.3)

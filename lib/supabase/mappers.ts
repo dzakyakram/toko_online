@@ -63,6 +63,8 @@ export function mapOrder(row: Row, items: CartItem[]): Order {
     paidAt: optionalText(row.paid_at),
     paymentRef: optionalText(row.payment_ref),
     checkCount: number(row.check_count),
+    paymentToken: optionalText(row.payment_token),
+    paymentRedirectUrl: optionalText(row.payment_redirect_url),
     customer: {
       name: text(customer.name),
       email: text(customer.email),

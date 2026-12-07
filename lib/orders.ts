@@ -3,8 +3,9 @@ import type { Order, PaymentMethod } from '@/lib/types';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** Batas waktu pembayaran simulasi per metode. */
+/** Jendela pembayaran per metode. Pesanan baru memakai Midtrans (24 jam). */
 const PAYMENT_WINDOWS: Partial<Record<PaymentMethod, number>> = {
+  midtrans: 24 * HOUR,
   qris: 30 * MINUTE,
   va_bca: 24 * HOUR,
 };
@@ -28,15 +29,14 @@ export function remainingPaymentMs(
 
 /**
  * Pesanan dianggap kedaluwarsa bila masih menunggu pembayaran dan batas
- * waktunya sudah lewat. Status ini hanya untuk tampilan; kolom `status` di
- * database tetap `menunggu_pembayaran` karena pembayaran hanya simulasi.
+ * waktunya sudah lewat. Status ini untuk tampilan; status final di database
+ * (`kedaluwarsa`) juga bisa masuk dari webhook Midtrans.
  */
 export function isOrderExpired(
   order: Pick<Order, 'createdAt' | 'paymentMethod' | 'status'>,
   now = Date.now(),
 ): boolean {
+  if (order.status === 'kedaluwarsa') return true;
   if (order.status !== 'menunggu_pembayaran') return false;
-  const deadline = paymentDeadline(order);
-  if (Number.isNaN(deadline)) return false;
-  return now > deadline;
+  return remainingPaymentMs(order, now) <= 0;
 }

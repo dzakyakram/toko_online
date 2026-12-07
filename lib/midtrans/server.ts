@@ -1,0 +1,118 @@
+import crypto from 'node:crypto';
+import { requireMidtransServerConfig, MIDTRANS_API_BASE } from '@/lib/midtrans/config';
+
+type SnapTransaction = {
+  orderId: string;
+  grossAmount: number;
+  customer: { name: string; email: string; phone?: string };
+  items: { id: string; name: string; price: number; quantity: number }[];
+};
+
+type SnapResponse = { token: string; redirect_url: string };
+
+function authHeader(serverKey: string) {
+  return `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`;
+}
+
+/** Membuat transaksi Snap. Nominal/gross_amount ditentukan server (total order). */
+export async function createSnapTransaction(payload: SnapTransaction): Promise<SnapResponse> {
+  const { serverKey } = requireMidtransServerConfig();
+  const customerDetails: Record<string, string> = {
+    first_name: payload.customer.name.slice(0, 50),
+    email: payload.customer.email,
+  };
+  if (payload.customer.phone) customerDetails.phone = payload.customer.phone;
+
+  const body = {
+    transaction_details: {
+      order_id: payload.orderId,
+      gross_amount: payload.grossAmount,
+    },
+    credit_card: { secure: true },
+    // Sinkron dengan jendela pembayaran 24 jam di UI untuk pesanan Midtrans.
+    expiry: { unit: 'hours', duration: 24 },
+    customer_details: customerDetails,
+    item_details: payload.items.map((item) => ({
+      id: item.id.slice(0, 50),
+      price: item.price,
+      quantity: item.quantity,
+      name: item.name.slice(0, 50),
+    })),
+  };
+
+  const res = await fetch(`${MIDTRANS_API_BASE}/snap/v1/transactions`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: authHeader(serverKey),
+    },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok || typeof data.token !== 'string') {
+    const errorMessages = data.error_messages;
+    const message =
+      (Array.isArray(errorMessages) && typeof errorMessages[0] === 'string' && errorMessages[0]) ||
+      (typeof data.message === 'string' && data.message) ||
+      'Gagal membuat transaksi Midtrans.';
+    throw new Error(String(message));
+  }
+  return { token: data.token as string, redirect_url: String(data.redirect_url ?? '') };
+}
+
+export type MidtransStatus = {
+  order_id: string;
+  transaction_status: string;
+  fraud_status?: string;
+  status_code: string;
+  gross_amount: string;
+  signature_key: string;
+  payment_type?: string;
+  transaction_id?: string;
+  settlement_time?: string;
+  transaction_time?: string;
+};
+
+/** Verifikasi signature_key notifikasi Midtrans (SHA512). */
+export function verifyMidtransSignature(payload: MidtransStatus): boolean {
+  const { serverKey } = requireMidtransServerConfig();
+  const raw = `${payload.order_id}${payload.status_code}${payload.gross_amount}${serverKey}`;
+  const expected = crypto.createHash('sha512').update(raw).digest('hex');
+  const given = payload.signature_key ?? '';
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+  const givenBuffer = Buffer.from(given, 'utf8');
+  if (expectedBuffer.length !== givenBuffer.length) return false;
+  return crypto.timingSafeEqual(expectedBuffer, givenBuffer);
+}
+
+/** Ambil status transaksi langsung dari Midtrans (fallback/sinkronisasi). */
+export async function fetchMidtransStatus(orderId: string): Promise<MidtransStatus> {
+  const { serverKey } = requireMidtransServerConfig();
+  const res = await fetch(`${MIDTRANS_API_BASE}/v2/${encodeURIComponent(orderId)}/status`, {
+    headers: { Accept: 'application/json', Authorization: authHeader(serverKey) },
+    cache: 'no-store',
+  });
+  const data = (await res.json().catch(() => ({}))) as MidtransStatus & { status_message?: string };
+  if (!res.ok) {
+    if (res.status === 404) {
+      throw new Error('Transaksi Midtrans belum dibuat. Klik "Bayar Sekarang" terlebih dahulu.');
+    }
+    throw new Error(data.status_message || 'Gagal mengambil status Midtrans.');
+  }
+  return data;
+}
+
+export function mapMidtransStatus(
+  payload: Pick<MidtransStatus, 'transaction_status' | 'fraud_status'>,
+): 'dibayar' | 'kedaluwarsa' | 'pending' | 'gagal' {
+  const { transaction_status: status, fraud_status: fraud } = payload;
+  if (status === 'capture') return fraud === 'accept' ? 'dibayar' : 'pending';
+  if (status === 'settlement') return 'dibayar';
+  if (status === 'pending') return 'pending';
+  if (status === 'expire') return 'kedaluwarsa';
+  if (status === 'cancel' || status === 'deny' || status === 'failure') return 'gagal';
+  return 'pending';
+}

@@ -1,8 +1,8 @@
 {
   "name": "karsa",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
-  "description": "Prototipe e-commerce KARSA (busana serat alami) dengan Supabase Auth. Transaksi hanya simulasi.",
+  "description": "Prototipe e-commerce KARSA (busana serat alami) dengan Supabase Auth dan pembayaran Midtrans Snap (sandbox).",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

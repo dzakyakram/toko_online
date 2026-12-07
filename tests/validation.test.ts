@@ -74,14 +74,14 @@ describe('validasi pesanan', () => {
       createOrderSchema.safeParse({
         addressId: '8f14e45f-ceea-4b7a-9f14-e45fceea7b8a',
         courierId: 'promo',
-        paymentMethod: 'qris',
+        paymentMethod: 'midtrans',
       }).success,
     ).toBe(true);
     expect(
       createOrderSchema.safeParse({
         addressId: '8f14e45f-ceea-4b7a-9f14-e45fceea7b8a',
         courierId: 'promo',
-        paymentMethod: 'kartu',
+        paymentMethod: 'qris',
       }).success,
     ).toBe(false);
   });
