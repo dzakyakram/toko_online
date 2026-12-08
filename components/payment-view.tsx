@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Check, Clock3, CreditCard, Loader2, MapPin, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, Clock3, CreditCard, Loader2, MapPin, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import Image from '@/components/safe-image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,21 +17,24 @@ import { getProduct, totalsFromOrder } from '@/lib/pricing';
 import { btnOutline, btnPrimary, containerClass } from '@/lib/styles';
 import type { Order } from '@/lib/types';
 
+type SnapCallbacks = {
+  onSuccess?: () => void;
+  onPending?: () => void;
+  onError?: () => void;
+  onClose?: () => void;
+};
+
 declare global {
   interface Window {
     snap?: {
-      pay: (
-        token: string,
-        options: {
-          onSuccess?: () => void;
-          onPending?: () => void;
-          onError?: () => void;
-          onClose?: () => void;
-        },
-      ) => void;
+      pay: (token: string, options: SnapCallbacks) => void;
+      embed?: (token: string, options: SnapCallbacks & { embedId: string }) => void;
+      hide?: () => void;
     };
   }
 }
+
+const SNAP_CONTAINER_ID = 'snap-container';
 
 function loadSnapScript() {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window tidak tersedia.'));
@@ -63,6 +66,8 @@ export function PaymentView({ orderId }: { orderId: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [snapToken, setSnapToken] = useState<string | null>(null);
+  const [embedError, setEmbedError] = useState('');
   const pollRef = useRef<number | null>(null);
 
   const refreshOrder = useCallback(async () => {
@@ -156,6 +161,58 @@ export function PaymentView({ orderId }: { orderId: string }) {
     }, 5000);
   }, [handleSync]);
 
+  useEffect(() => {
+    if (!snapToken) return;
+    let cancelled = false;
+    const callbacks: SnapCallbacks = {
+      onSuccess: () => {
+        void handleSync(false);
+        startPolling();
+      },
+      onPending: () => {
+        setNotice('Pembayaran sedang diproses. Jika sudah membayar, klik “Cek Status Pembayaran”.');
+        startPolling();
+      },
+      onError: () => {
+        setNotice('Pembayaran gagal atau dibatalkan. Kamu bisa coba lagi.');
+      },
+      onClose: () => {
+        setNotice('Pembayaran ditutup. Jika sudah membayar, klik “Cek Status Pembayaran”.');
+        startPolling();
+      },
+    };
+
+    void loadSnapScript()
+      .then(() => {
+        if (cancelled) return;
+        if (!window.snap) throw new Error('Midtrans Snap belum siap.');
+        if (typeof window.snap.embed === 'function') {
+          window.snap.embed(snapToken, { embedId: SNAP_CONTAINER_ID, ...callbacks });
+        } else {
+          // Snap.js lama belum mendukung mode embed.
+          window.snap.pay(snapToken, callbacks);
+        }
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        const message = caught instanceof Error ? caught.message : 'Gagal menampilkan pembayaran Midtrans.';
+        setEmbedError(message);
+        // Fallback: buka sebagai popup agar pembayaran tetap bisa dilanjutkan.
+        try {
+          window.snap?.pay?.(snapToken, callbacks);
+          setNotice('Mode embed gagal dimuat; pembayaran dibuka sebagai popup.');
+        } catch {
+          setNotice(message);
+        }
+      });
+
+    return () => {
+      // Jangan panggil snap.hide() di sini: React dev (StrictMode) menjalankan
+      // effect dua kali, dan hide() bisa mengosongkan container sebelum render ulang.
+      cancelled = true;
+    };
+  }, [snapToken, handleSync, startPolling]);
+
   const openPayment = async () => {
     if (!order) return;
     if (!midtransReady) {
@@ -164,34 +221,31 @@ export function PaymentView({ orderId }: { orderId: string }) {
     }
     setBusy(true);
     setNotice('');
+    setEmbedError('');
     try {
       const { token } = await createMidtransPayment(order.id);
       // Simpan token ke state agar tombol "Cek Status Pembayaran" langsung aktif.
       await refreshOrder();
       await loadSnapScript();
       if (!window.snap) throw new Error('Midtrans Snap belum siap.');
-      window.snap.pay(token, {
-        onSuccess: () => {
-          void handleSync(false);
-          startPolling();
-        },
-        onPending: () => {
-          setNotice('Pembayaran sedang diproses. Jika sudah membayar, klik “Cek Status Pembayaran”.');
-          startPolling();
-        },
-        onError: () => {
-          setNotice('Pembayaran gagal atau dibatalkan. Kamu bisa coba lagi.');
-        },
-        onClose: () => {
-          setNotice('Jendela pembayaran ditutup. Jika sudah membayar, klik “Cek Status Pembayaran”.');
-          startPolling();
-        },
-      });
+      // Efek di atas yang akan merender Snap Embedded ke dalam container.
+      setSnapToken(token);
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : 'Gagal membuka pembayaran Midtrans.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const closePayment = () => {
+    try {
+      window.snap?.hide?.();
+    } catch {
+      // Abaikan bila belum ada instance Snap yang aktif.
+    }
+    setSnapToken(null);
+    setNotice('Pembayaran ditutup. Klik “Bayar Sekarang” untuk membuka lagi.');
+    startPolling();
   };
 
   if (loading) {
@@ -291,21 +345,27 @@ export function PaymentView({ orderId }: { orderId: string }) {
           <section className="rounded-lg border border-ink/10 p-6">
             <h2 className="font-serif text-xl">Bayar dengan Midtrans</h2>
             <p className="mt-2 text-sm text-ink-soft">
-              Klik tombol di bawah untuk membuka pembayaran Midtrans. Kamu bisa pilih QRIS, Virtual Account,
-              e-wallet, atau metode lain yang tersedia. Nominalnya sudah otomatis:{' '}
+              Pilih QRIS, Virtual Account, e-wallet, atau metode lain yang tersedia. Pembayaran tampil
+              langsung di halaman ini dan nominalnya sudah otomatis:{' '}
               <strong>{formatRupiah(order.total)}</strong>.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => void openPayment()}
-                disabled={busy || expired || !midtransReady}
-                className={btnPrimary}
-              >
-                {busy ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
-                {busy ? 'Memproses...' : 'Bayar Sekarang'}
-              </button>
+              {!snapToken ? (
+                <button
+                  type="button"
+                  onClick={() => void openPayment()}
+                  disabled={busy || expired || !midtransReady}
+                  className={btnPrimary}
+                >
+                  {busy ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
+                  {busy ? 'Memproses...' : 'Bayar Sekarang'}
+                </button>
+              ) : (
+                <button type="button" onClick={closePayment} className={btnOutline}>
+                  <X size={16} /> Tutup Pembayaran
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void handleSync(false)}
@@ -327,12 +387,26 @@ export function PaymentView({ orderId }: { orderId: string }) {
                 <AlertCircle size={16} className="mt-0.5 shrink-0 text-terracotta" /> {notice}
               </p>
             )}
+            {embedError && (
+              <p role="alert" className="mt-4 flex items-start gap-2 text-sm text-terracotta">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" /> {embedError}
+              </p>
+            )}
+
+            {snapToken && (
+              <div className="mt-6 rounded-lg border border-ink/10 bg-white p-2 sm:p-3">
+                <div
+                  id={SNAP_CONTAINER_ID}
+                  className="mx-auto min-h-[560px] w-full max-w-[430px]"
+                />
+              </div>
+            )}
 
             <div className="mt-7 border-t border-ink/10 pt-5">
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink-soft">Cara bayar (sandbox)</h3>
               <ol className="space-y-3 text-sm text-ink-soft">
                 {[
-                  `Klik "Bayar Sekarang" lalu pilih metode (mis. QRIS atau Virtual Account).`,
+                  `Klik "Bayar Sekarang" lalu pilih QRIS atau Virtual Account di halaman ini.`,
                   'Nominal tagihan akan muncul otomatis sesuai total pesanan.',
                   'Selesaikan pembayaran lewat simulator/sandbox Midtrans.',
                   'Setelah selesai, status akan diperbarui otomatis (atau klik "Cek Status Pembayaran").',
