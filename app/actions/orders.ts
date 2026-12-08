@@ -6,14 +6,22 @@ import { addressText, mapAddress, mapCartItem, mapOrder } from '@/lib/supabase/m
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createOrderSchema } from '@/lib/validation';
-import { createSnapTransaction, fetchMidtransStatus, fetchMidtransStatusOrNull, mapMidtransStatus, midtransTimeToIso, cancelSnapTransaction } from '@/lib/midtrans/server';
+import {
+  cancelSnapTransaction,
+  createSnapTransaction,
+  fetchMidtransStatus,
+  fetchMidtransStatusOrNull,
+  mapMidtransStatus,
+  midtransTimeToIso,
+} from '@/lib/midtrans/server';
 import {
   MIDTRANS_ENABLED_PAYMENTS,
+  channelFromOrderMethod,
   channelFromPaymentType,
   isMidtransPaymentChannel,
   type MidtransPaymentChannel,
 } from '@/lib/midtrans/methods';
-import { isOrderExpired } from '@/lib/orders';
+import { isOrderExpired, paymentWindowMs, remainingPaymentMs } from '@/lib/orders';
 import type { Order, PaymentSyncResult } from '@/lib/types';
 
 async function currentUser() {
@@ -41,15 +49,12 @@ const INACTIVE_MIDTRANS_STATUSES = new Set(['expire', 'cancel', 'deny', 'failure
 
 /**
  * Buat transaksi Midtrans Snap untuk order yang sudah ada. Nominal = total order (server).
- * `channel` menentukan metode yang tampil di Snap: QRIS atau daftar Virtual Account.
+ * Pesanan lama tanpa metode spesifik masih bisa memilih di halaman pembayaran.
  */
 export async function createMidtransPayment(
   orderId: string,
-  channel: MidtransPaymentChannel,
+  legacyChannel?: MidtransPaymentChannel,
 ): Promise<{ token: string; redirectUrl: string }> {
-  if (!isMidtransPaymentChannel(channel)) {
-    throw new Error('Pilih QRIS atau Virtual Account terlebih dahulu.');
-  }
   const { supabase } = await currentUser();
   const order = await loadOrderOwned(supabase, orderId);
   if (!order) throw new Error('Pesanan tidak ditemukan.');
@@ -58,20 +63,26 @@ export async function createMidtransPayment(
     throw new Error('Batas waktu pembayaran sudah lewat. Silakan buat pesanan baru.');
   }
 
+  const checkoutChannel = channelFromOrderMethod(order.paymentMethod);
+  if (order.paymentToken && (checkoutChannel || !legacyChannel)) {
+    return { token: order.paymentToken, redirectUrl: order.paymentRedirectUrl ?? '' };
+  }
+
+  const channel = checkoutChannel ?? legacyChannel;
+  if (!isMidtransPaymentChannel(channel)) throw new Error('Pilih QRIS atau Virtual Account terlebih dahulu.');
   if (order.paymentToken) {
     const existing = await fetchMidtransStatusOrNull(order.id);
-    const active = existing !== null && !INACTIVE_MIDTRANS_STATUSES.has(existing.transaction_status);
-    if (active) {
+    if (existing && !INACTIVE_MIDTRANS_STATUSES.has(existing.transaction_status)) {
       if (channelFromPaymentType(existing.payment_type) === channel) {
-        // Metode yang sama: pakai kembali sesi Snap yang sudah ada.
         return { token: order.paymentToken, redirectUrl: order.paymentRedirectUrl ?? '' };
       }
-      throw new Error(
-        'Pembayaran untuk pesanan ini sudah dibuat dengan metode lain. Selesaikan pembayaran tersebut, atau buat pesanan baru untuk memakai metode ini.',
-      );
+      throw new Error('Metode pembayaran pesanan ini sudah ditetapkan. Lanjutkan pembayaran yang sudah dibuat.');
     }
-    // Belum ada transaksi (atau sudah kedaluwarsa/batal): ganti sesi Snap lama.
     await cancelSnapTransaction(order.paymentToken);
+  }
+
+  if (checkoutChannel && remainingPaymentMs(order) < 21_000) {
+    throw new Error('Waktu tersisa tidak cukup untuk memulai pembayaran. Silakan buat pesanan baru.');
   }
 
   // Kirim satu baris item agar gross_amount selalu persis sama dengan total order (sumber kebenaran).
@@ -88,6 +99,13 @@ export async function createMidtransPayment(
       },
     ],
     enabledPayments: MIDTRANS_ENABLED_PAYMENTS[channel],
+    ...(checkoutChannel && {
+      expiry: {
+        start_time: `${new Date(order.createdAt).toISOString().slice(0, 19).replace('T', ' ')} +0000`,
+        unit: 'minutes',
+        duration: paymentWindowMs(order.paymentMethod) / 60_000,
+      },
+    }),
   });
 
   const { error } = await supabase.rpc('set_order_payment_token', {

@@ -22,6 +22,7 @@ describe('paymentWindowMs', () => {
   it('memakai 30 menit untuk QRIS dan 24 jam untuk VA BCA / Midtrans', () => {
     expect(paymentWindowMs('qris')).toBe(30 * MINUTE);
     expect(paymentWindowMs('va_bca')).toBe(24 * HOUR);
+    expect(paymentWindowMs('va_lain')).toBe(24 * HOUR);
     expect(paymentWindowMs('midtrans')).toBe(24 * HOUR);
   });
 });

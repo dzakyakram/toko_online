@@ -9,7 +9,7 @@ export const metadata = {
 export default function PembayaranPage({ params }: { params: { orderId: string } }) {
   return (
     <>
-      <PaymentView orderId={params.orderId} />
+      <PaymentView key={params.orderId} orderId={params.orderId} />
       <Footer compact />
     </>
   );

@@ -13,6 +13,7 @@ type SnapTransaction = {
   items: { id: string; name: string; price: number; quantity: number }[];
   /** Batasi metode yang tampil di Snap, mis. `['other_qris']` atau `['bank_transfer']`. */
   enabledPayments?: string[];
+  expiry?: { start_time: string; unit: 'minutes'; duration: number };
 };
 
 type SnapResponse = { token: string; redirect_url: string };
@@ -36,8 +37,7 @@ export async function createSnapTransaction(payload: SnapTransaction): Promise<S
       gross_amount: payload.grossAmount,
     },
     credit_card: { secure: true },
-    // Sinkron dengan jendela pembayaran 24 jam di UI untuk pesanan Midtrans.
-    expiry: { unit: 'hours', duration: 24 },
+    expiry: payload.expiry ?? { unit: 'hours', duration: 24 },
     customer_details: customerDetails,
     item_details: payload.items.map((item) => ({
       id: item.id.slice(0, 50),

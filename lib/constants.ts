@@ -1,4 +1,5 @@
 import type { Category, PaymentMethod } from '@/lib/types';
+import type { CheckoutPaymentMethod } from '@/lib/validation';
 
 export const CATEGORIES: { id: Category; name: string; description: string }[] = [
   { id: 'atasan', name: 'Atasan & Kemeja', description: 'Potongan ringan untuk iklim tropis.' },
@@ -33,17 +34,27 @@ export const COURIERS = [
   { id: 'cargo', name: 'J&T Cargo', description: 'Estimasi 4–6 hari', price: 25000 },
 ];
 
-export const PAYMENT_METHODS: { id: PaymentMethod; name: string; description: string; available?: boolean }[] = [
+export const PAYMENT_METHODS: ({
+  name: string;
+  description: string;
+} & ({ id: CheckoutPaymentMethod; available: true } | {
+  id: Exclude<PaymentMethod, CheckoutPaymentMethod>;
+  available: false;
+}))[] = [
   {
-    id: 'midtrans',
-    name: 'Midtrans (QRIS / Virtual Account / E-Wallet)',
-    description: 'Bayar lewat Midtrans Snap. Nominal tagihan sesuai total pesanan.',
+    id: 'qris',
+    name: 'QRIS',
+    description: 'Scan QR dengan aplikasi e-wallet atau mobile banking.',
     available: true,
   },
-  { id: 'va_bca', name: 'Virtual Account BCA', description: 'Pilihan lama (simulasi), gunakan Midtrans.' },
-  { id: 'qris', name: 'QRIS', description: 'Pilihan lama (simulasi), gunakan Midtrans.' },
-  { id: 'kartu', name: 'Kartu Kredit / Debit', description: 'Tersedia melalui Midtrans' },
-  { id: 'cod', name: 'Bayar di Tempat (COD)', description: 'Belum tersedia' },
+  {
+    id: 'va_lain',
+    name: 'Virtual Account (Semua Bank)',
+    description: 'Pilih BCA, Mandiri, BNI, BRI, Permata, CIMB, atau bank lain yang tersedia.',
+    available: true,
+  },
+  { id: 'kartu', name: 'Kartu Kredit / Debit', description: 'Pembayaran dengan kartu', available: false },
+  { id: 'cod', name: 'Bayar di Tempat (COD)', description: 'Bayar saat pesanan diterima', available: false },
 ];
 
 export const VOUCHERS = {

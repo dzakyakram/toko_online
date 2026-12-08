@@ -18,11 +18,10 @@ import { COURIERS, PAYMENT_METHODS, type VoucherCode } from '@/lib/constants';
 import { formatRupiah } from '@/lib/format';
 import { calculateTotals, getCourier, getProduct } from '@/lib/pricing';
 import { btnOutline, btnPrimary, containerClass, inputClass, labelClass } from '@/lib/styles';
+import type { CheckoutPaymentMethod } from '@/lib/validation';
 import { useAuth } from '@/hooks/use-auth';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useCartStore } from '@/store/cart';
-
-type CheckoutPayment = 'midtrans';
 
 export function CheckoutView() {
   const router = useRouter();
@@ -33,7 +32,7 @@ export function CheckoutView() {
   const [addressId, setAddressId] = useState('');
   const [courierNote, setCourierNote] = useState('');
   const [courierId, setCourierId] = useState('promo');
-  const [paymentMethod, setPaymentMethod] = useState<CheckoutPayment>('midtrans');
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('qris');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Mencegah efek "keranjang kosong" mengalihkan ke /keranjang setelah pesanan dibuat.
@@ -75,11 +74,6 @@ export function CheckoutView() {
       setError('Tambahkan dan pilih alamat pengiriman terlebih dahulu.');
       return;
     }
-    if (!PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.available) {
-      setError('Metode pembayaran ini belum tersedia.');
-      return;
-    }
-
     setBusy(true);
     setError('');
     try {
@@ -92,8 +86,8 @@ export function CheckoutView() {
         voucher,
         courierNote: courierNote.trim() || undefined,
       });
-      clearCart();
       submittingRef.current = true;
+      clearCart();
       router.push(`/pembayaran/${order.id}`);
     } catch (caught) {
       submittingRef.current = false;
@@ -224,10 +218,10 @@ export function CheckoutView() {
                   <input
                     type="radio"
                     name="payment"
-                    disabled={!method.available}
+                    disabled={busy || !method.available}
                     checked={paymentMethod === method.id}
                     onChange={() => {
-                      if (method.id === 'midtrans') setPaymentMethod(method.id);
+                      if (method.available) setPaymentMethod(method.id);
                     }}
                     className="size-4 accent-terracotta"
                   />

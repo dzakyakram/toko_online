@@ -9,6 +9,7 @@ import { Breadcrumb } from '@/components/breadcrumb';
 import { SplitHeading } from '@/components/split-heading';
 import { Stepper } from '@/components/stepper';
 import { formatDateTime, formatRupiah } from '@/lib/format';
+import { channelFromOrderMethod, MIDTRANS_CHANNEL_LABELS } from '@/lib/midtrans/methods';
 import { btnOutline, btnPrimary, containerClass } from '@/lib/styles';
 import type { Order } from '@/lib/types';
 
@@ -43,12 +44,10 @@ export function SuccessView({ orderId }: { orderId: string }) {
     return <div className={`${containerClass} py-16 text-sm text-ink-muted`}>Mengecek status pembayaran...</div>;
   }
 
-  const methodLabel =
-    order.paymentMethod === 'qris'
-      ? 'QRIS'
-      : order.paymentMethod === 'va_bca'
-        ? 'Virtual Account BCA'
-        : 'Midtrans';
+  const channel = channelFromOrderMethod(order.paymentMethod);
+  const methodLabel = channel
+    ? MIDTRANS_CHANNEL_LABELS[channel]
+    : order.paymentMethod === 'va_bca' ? 'Virtual Account BCA' : 'Midtrans';
   const firstName = order.customer.name.trim().split(/\s+/)[0] || 'Pelanggan KARSA';
 
   return (

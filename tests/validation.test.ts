@@ -70,20 +70,16 @@ describe('validasi alamat', () => {
 
 describe('validasi pesanan', () => {
   it('hanya menerima metode pembayaran yang tersedia', () => {
-    expect(
-      createOrderSchema.safeParse({
-        addressId: '8f14e45f-ceea-4b7a-9f14-e45fceea7b8a',
-        courierId: 'promo',
-        paymentMethod: 'midtrans',
-      }).success,
-    ).toBe(true);
-    expect(
-      createOrderSchema.safeParse({
-        addressId: '8f14e45f-ceea-4b7a-9f14-e45fceea7b8a',
-        courierId: 'promo',
-        paymentMethod: 'qris',
-      }).success,
-    ).toBe(false);
+    const checkout = {
+      addressId: '8f14e45f-ceea-4b7a-9f14-e45fceea7b8a',
+      courierId: 'promo',
+    };
+    for (const paymentMethod of ['qris', 'va_lain']) {
+      expect(createOrderSchema.safeParse({ ...checkout, paymentMethod }).success).toBe(true);
+    }
+    for (const paymentMethod of ['midtrans', 'va_bca', 'kartu', 'cod']) {
+      expect(createOrderSchema.safeParse({ ...checkout, paymentMethod }).success).toBe(false);
+    }
   });
 });
 

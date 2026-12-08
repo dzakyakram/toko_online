@@ -10,10 +10,10 @@ import { Breadcrumb } from '@/components/breadcrumb';
 import { OrderSummary } from '@/components/order-summary';
 import { Stepper } from '@/components/stepper';
 import { products } from '@/data/products';
-import { MIDTRANS_CHANNEL_LABELS, type MidtransPaymentChannel } from '@/lib/midtrans/methods';
+import { channelFromOrderMethod, MIDTRANS_CHANNEL_LABELS, type MidtransPaymentChannel } from '@/lib/midtrans/methods';
 import { MIDTRANS_CLIENT_KEY, MIDTRANS_SNAP_JS, isMidtransPublicConfigured } from '@/lib/midtrans/public';
-import { formatCountdown, formatDate, formatDateTime, formatRupiah } from '@/lib/format';
-import { remainingPaymentMs } from '@/lib/orders';
+import { formatCountdown, formatDateTime, formatRupiah } from '@/lib/format';
+import { isOrderExpired, remainingPaymentMs } from '@/lib/orders';
 import { getProduct, totalsFromOrder } from '@/lib/pricing';
 import { btnOutline, btnPrimary, containerClass } from '@/lib/styles';
 import type { Order } from '@/lib/types';
@@ -73,7 +73,10 @@ function loadSnapScript() {
     script.setAttribute('data-client-key', MIDTRANS_CLIENT_KEY);
     script.setAttribute('data-midtrans-snap', '1');
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Gagal memuat Midtrans Snap. Periksa koneksi.'));
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Gagal memuat Midtrans Snap. Periksa koneksi.'));
+    };
     document.head.appendChild(script);
   });
 }
@@ -91,6 +94,11 @@ export function PaymentView({ orderId }: { orderId: string }) {
   const [snapToken, setSnapToken] = useState<string | null>(null);
   const [embedError, setEmbedError] = useState('');
   const pollRef = useRef<number | null>(null);
+  const autoOpenAttempted = useRef(false);
+  const checkoutChannel = order ? channelFromOrderMethod(order.paymentMethod) : null;
+  const selectedChannel = checkoutChannel ?? channel;
+  const selectedLabel = selectedChannel ? MIDTRANS_CHANNEL_LABELS[selectedChannel] : null;
+  const expired = order ? isOrderExpired(order) : false;
 
   const refreshOrder = useCallback(async () => {
     const data = await getOrder(orderId);
@@ -144,6 +152,15 @@ export function PaymentView({ orderId }: { orderId: string }) {
   };
 
   useEffect(() => () => stopPolling(), []);
+
+  useEffect(() => {
+    if (!snapToken || expired) return;
+    // Pembayaran lewat ponsel dapat selesai tanpa callback dari iframe.
+    const timer = window.setInterval(() => {
+      void refreshOrder().catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [snapToken, expired, refreshOrder]);
 
   const handleSync = useCallback(
     async (silent = false) => {
@@ -199,6 +216,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
         setNotice('Pembayaran gagal atau dibatalkan. Kamu bisa coba lagi.');
       },
       onClose: () => {
+        setSnapToken(null);
         setNotice('Pembayaran ditutup. Jika sudah membayar, klik “Cek Status Pembayaran”.');
         startPolling();
       },
@@ -221,10 +239,14 @@ export function PaymentView({ orderId }: { orderId: string }) {
         setEmbedError(message);
         // Fallback: buka sebagai popup agar pembayaran tetap bisa dilanjutkan.
         try {
-          window.snap?.pay?.(snapToken, callbacks);
-          setNotice('Mode embed gagal dimuat; pembayaran dibuka sebagai popup.');
+          if (window.snap) {
+            window.snap.pay(snapToken, callbacks);
+            setNotice('Mode embed gagal dimuat; pembayaran dibuka sebagai popup.');
+          } else {
+            setSnapToken(null);
+          }
         } catch {
-          setNotice(message);
+          setSnapToken(null);
         }
       });
 
@@ -235,40 +257,31 @@ export function PaymentView({ orderId }: { orderId: string }) {
     };
   }, [snapToken, handleSync, startPolling]);
 
-  const openPayment = async () => {
-    if (!order) return;
-    if (!channel) {
-      setNotice('Pilih QRIS atau Virtual Account terlebih dahulu.');
-      return;
-    }
-    if (!midtransReady) {
-      setNotice('Midtrans belum dikonfigurasi. Isi NEXT_PUBLIC_MIDTRANS_CLIENT_KEY di environment.');
-      return;
-    }
+  const openPayment = useCallback(async () => {
+    if (!order || expired || !midtransReady) return;
     setBusy(true);
     setNotice('');
     setEmbedError('');
     try {
-      const { token } = await createMidtransPayment(order.id, channel);
-      // Simpan token ke state agar tombol "Cek Status Pembayaran" langsung aktif.
-      await refreshOrder();
-      await loadSnapScript();
-      if (!window.snap) throw new Error('Midtrans Snap belum siap.');
-      // Efek di atas yang akan merender Snap Embedded ke dalam container.
+      if (order.paymentToken) {
+        setSnapToken(order.paymentToken);
+        return;
+      }
+      const { token } = await createMidtransPayment(order.id, checkoutChannel ? undefined : channel ?? undefined);
+      setOrder((current) => current ? { ...current, paymentToken: token } : current);
       setSnapToken(token);
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : 'Gagal membuka pembayaran Midtrans.');
     } finally {
       setBusy(false);
     }
-  };
+  }, [channel, checkoutChannel, expired, midtransReady, order]);
 
-  const continuePayment = () => {
-    if (!order?.paymentToken) return;
-    setNotice('');
-    setEmbedError('');
-    setSnapToken(order.paymentToken);
-  };
+  useEffect(() => {
+    if (!checkoutChannel || expired || !midtransReady || autoOpenAttempted.current) return;
+    autoOpenAttempted.current = true;
+    void openPayment();
+  }, [checkoutChannel, expired, midtransReady, openPayment]);
 
   const closePayment = () => {
     try {
@@ -301,9 +314,6 @@ export function PaymentView({ orderId }: { orderId: string }) {
   }
 
   const totals = totalsFromOrder(order);
-  const expired =
-    order.status === 'kedaluwarsa' ||
-    (order.status === 'menunggu_pembayaran' && remaining !== null && remaining <= 0);
 
   return (
     <div className={containerClass}>
@@ -376,13 +386,15 @@ export function PaymentView({ orderId }: { orderId: string }) {
           </section>
 
           <section className="rounded-lg border border-ink/10 p-6">
-            <h2 className="font-serif text-xl">Pilih Metode Pembayaran</h2>
+            <h2 className="font-serif text-xl">
+              {checkoutChannel ? `Pembayaran ${selectedLabel}` : 'Pilih Metode Pembayaran'}
+            </h2>
             <p className="mt-2 text-sm text-ink-soft">
-              Pilih QRIS atau Virtual Account. Kartu debit/kredit, COD, dan e-wallet tidak ditampilkan.
+              {checkoutChannel ? 'Metode pembayaran dipilih saat checkout. ' : 'Pilih QRIS atau Virtual Account. '}
               Nominal tagihan otomatis: <strong>{formatRupiah(order.total)}</strong>.
             </p>
 
-            {!order.paymentToken && (
+            {!checkoutChannel && !order.paymentToken && (
               <div className="mt-6 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Metode pembayaran">
                 {CHANNEL_OPTIONS.map(({ id, label, description, Icon }) => {
                   const active = channel === id;
@@ -412,20 +424,20 @@ export function PaymentView({ orderId }: { orderId: string }) {
               </div>
             )}
 
-            {order.paymentToken && !snapToken && (
+            {!checkoutChannel && order.paymentToken && !snapToken && (
               <p className="mt-6 rounded-lg border border-ink/10 bg-cream-200/60 p-4 text-xs leading-relaxed text-ink-soft">
                 Pembayaran untuk pesanan ini sudah disiapkan
-                {channel ? ` dengan ${MIDTRANS_CHANNEL_LABELS[channel]}` : ''}. Lanjutkan sesi yang sama agar
+                  {selectedLabel ? ` dengan ${selectedLabel}` : ''}. Lanjutkan sesi yang sama agar
                 transaksi Midtrans tetap valid.
               </p>
             )}
 
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3 [&>button]:max-w-full [&>button]:whitespace-normal">
               {!snapToken ? (
                 <button
                   type="button"
-                  onClick={() => (order.paymentToken ? continuePayment() : void openPayment())}
-                  disabled={busy || expired || !midtransReady || (!order.paymentToken && !channel)}
+                  onClick={() => void openPayment()}
+                  disabled={busy || expired || !midtransReady || (!order.paymentToken && !selectedChannel)}
                   className={btnPrimary}
                 >
                   {busy ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
@@ -476,7 +488,11 @@ export function PaymentView({ orderId }: { orderId: string }) {
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink-soft">Cara bayar (sandbox)</h3>
               <ol className="space-y-3 text-sm text-ink-soft">
                 {[
-                  `Pilih QRIS atau Virtual Account, lalu klik "Lanjutkan Pembayaran".`,
+                  checkoutChannel === 'qris'
+                    ? 'Pindai QRIS yang ditampilkan di halaman ini.'
+                    : checkoutChannel === 'va'
+                      ? 'Pilih bank dari daftar untuk mendapatkan nomor Virtual Account.'
+                      : 'Pilih QRIS atau Virtual Account, lalu klik “Lanjutkan Pembayaran”.',
                   'Nominal tagihan akan muncul otomatis sesuai total pesanan.',
                   'Selesaikan pembayaran lewat simulator/sandbox Midtrans.',
                   'Setelah selesai, status akan diperbarui otomatis (atau klik "Cek Status Pembayaran").',

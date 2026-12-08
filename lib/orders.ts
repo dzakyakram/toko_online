@@ -3,11 +3,12 @@ import type { Order, PaymentMethod } from '@/lib/types';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** Jendela pembayaran per metode. Pesanan baru memakai Midtrans (24 jam). */
+/** Jendela pembayaran per metode, termasuk pesanan lama. */
 const PAYMENT_WINDOWS: Partial<Record<PaymentMethod, number>> = {
   midtrans: 24 * HOUR,
   qris: 30 * MINUTE,
   va_bca: 24 * HOUR,
+  va_lain: 24 * HOUR,
 };
 
 /** Jendela pembayaran; metode lain memakai 24 jam sebagai fallback. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MIDTRANS_ENABLED_PAYMENTS,
   channelFromPaymentType,
+  channelFromOrderMethod,
   isMidtransPaymentChannel,
 } from '@/lib/midtrans/methods';
 import { mapMidtransStatus, midtransTimeToIso } from '@/lib/midtrans/server';
@@ -42,11 +43,17 @@ describe('midtransTimeToIso', () => {
 });
 
 describe('channel pembayaran Midtrans', () => {
-  it('hanya menerima qris dan va dari halaman pembayaran', () => {
+  it('hanya menerima channel qris dan va', () => {
     expect(isMidtransPaymentChannel('qris')).toBe(true);
     expect(isMidtransPaymentChannel('va')).toBe(true);
     expect(isMidtransPaymentChannel('kartu')).toBe(false);
     expect(isMidtransPaymentChannel('cod')).toBe(false);
+  });
+
+  it('memetakan pilihan checkout tanpa mengunci pesanan Midtrans lama', () => {
+    expect(channelFromOrderMethod('qris')).toBe('qris');
+    expect(channelFromOrderMethod('va_lain')).toBe('va');
+    expect(channelFromOrderMethod('midtrans')).toBeNull();
   });
 
   it('membatasi enabled_payments agar kartu/COD/e-wallet tidak muncul', () => {
