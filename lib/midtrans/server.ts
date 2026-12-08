@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import { requireMidtransServerConfig, MIDTRANS_API_BASE, MIDTRANS_SNAP_BASE } from '@/lib/midtrans/config';
+import {
+  requireMidtransServerConfig,
+  MIDTRANS_API_BASE,
+  MIDTRANS_SIGNATURE_SECRET_KEY,
+  MIDTRANS_SNAP_BASE,
+} from '@/lib/midtrans/config';
 
 type SnapTransaction = {
   orderId: string;
@@ -76,10 +81,15 @@ export type MidtransStatus = {
   transaction_time?: string;
 };
 
-/** Verifikasi signature_key notifikasi Midtrans (SHA512). */
+/**
+ * Verifikasi signature_key notifikasi Midtrans (SHA512).
+ * Dashboard Midtrans memakai "Signature Secret Key" yang terpisah dari Server Key;
+ * bila env tersebut belum diisi, fallback ke Server Key (perilaku lama).
+ */
 export function verifyMidtransSignature(payload: MidtransStatus): boolean {
   const { serverKey } = requireMidtransServerConfig();
-  const raw = `${payload.order_id}${payload.status_code}${payload.gross_amount}${serverKey}`;
+  const secret = MIDTRANS_SIGNATURE_SECRET_KEY || serverKey;
+  const raw = `${payload.order_id}${payload.status_code}${payload.gross_amount}${secret}`;
   const expected = crypto.createHash('sha512').update(raw).digest('hex');
   const given = payload.signature_key ?? '';
   const expectedBuffer = Buffer.from(expected, 'utf8');

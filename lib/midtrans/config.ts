@@ -1,4 +1,10 @@
 export const MIDTRANS_SERVER_KEY = process.env.MIDTRANS_SERVER_KEY?.trim() ?? '';
+/**
+ * Dashboard Midtrans (sandbox & production) memisahkan "Signature Secret Key"
+ * dari Server Key. Bila tersedia, pakai nilai ini untuk verifikasi signature.
+ * Bila tidak, webhook akan memverifikasi lewat Status API (lihat route notify).
+ */
+export const MIDTRANS_SIGNATURE_SECRET_KEY = process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim() ?? '';
 export const MIDTRANS_CLIENT_KEY = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim() ?? '';
 export const MIDTRANS_IS_PRODUCTION = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === 'true';
 
