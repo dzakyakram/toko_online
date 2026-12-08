@@ -166,6 +166,8 @@ export function PaymentView({ orderId }: { orderId: string }) {
     setNotice('');
     try {
       const { token } = await createMidtransPayment(order.id);
+      // Simpan token ke state agar tombol "Cek Status Pembayaran" langsung aktif.
+      await refreshOrder();
       await loadSnapScript();
       if (!window.snap) throw new Error('Midtrans Snap belum siap.');
       window.snap.pay(token, {

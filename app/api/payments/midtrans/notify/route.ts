@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import { mapMidtransStatus, verifyMidtransSignature, type MidtransStatus } from '@/lib/midtrans/server';
+import { mapMidtransStatus, midtransTimeToIso, verifyMidtransSignature, type MidtransStatus } from '@/lib/midtrans/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       p_order_id: payload.order_id,
       p_status: mapped,
       p_payment_ref: payload.transaction_id ?? null,
-      p_paid_at: payload.settlement_time ?? payload.transaction_time ?? null,
+      p_paid_at: midtransTimeToIso(payload.settlement_time ?? payload.transaction_time),
       p_expected_total: gross,
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });

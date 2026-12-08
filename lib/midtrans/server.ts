@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { requireMidtransServerConfig, MIDTRANS_API_BASE } from '@/lib/midtrans/config';
+import { requireMidtransServerConfig, MIDTRANS_API_BASE, MIDTRANS_SNAP_BASE } from '@/lib/midtrans/config';
 
 type SnapTransaction = {
   orderId: string;
@@ -40,7 +40,7 @@ export async function createSnapTransaction(payload: SnapTransaction): Promise<S
     })),
   };
 
-  const res = await fetch(`${MIDTRANS_API_BASE}/snap/v1/transactions`, {
+  const res = await fetch(`${MIDTRANS_SNAP_BASE}/snap/v1/transactions`, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -115,4 +115,17 @@ export function mapMidtransStatus(
   if (status === 'expire') return 'kedaluwarsa';
   if (status === 'cancel' || status === 'deny' || status === 'failure') return 'gagal';
   return 'pending';
+}
+
+/**
+ * Midtrans mengirim waktu dalam zona WIB (UTC+7) tanpa offset, mis. "2026-12-07 21:24:05".
+ * Ubah ke ISO UTC agar tersimpan benar di kolom timestamptz.
+ */
+export function midtransTimeToIso(value?: string | null): string | null {
+  if (!value) return null;
+  const normalized = value.trim().replace(' ', 'T');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(normalized)) return null;
+  const withOffset = /[+-]\d{2}:\d{2}$|Z$/.test(normalized) ? normalized : `${normalized}+07:00`;
+  const parsed = new Date(withOffset);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }

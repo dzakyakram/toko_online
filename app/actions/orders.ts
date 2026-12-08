@@ -6,7 +6,7 @@ import { addressText, mapAddress, mapCartItem, mapOrder } from '@/lib/supabase/m
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createOrderSchema } from '@/lib/validation';
-import { createSnapTransaction, fetchMidtransStatus, mapMidtransStatus } from '@/lib/midtrans/server';
+import { createSnapTransaction, fetchMidtransStatus, mapMidtransStatus, midtransTimeToIso } from '@/lib/midtrans/server';
 import { isOrderExpired } from '@/lib/orders';
 import type { Order, PaymentSyncResult } from '@/lib/types';
 
@@ -163,7 +163,7 @@ export async function syncPaymentStatus(orderId: string): Promise<PaymentSyncRes
     p_order_id: orderId,
     p_status: mapped,
     p_payment_ref: status.transaction_id ?? null,
-    p_paid_at: status.settlement_time ?? status.transaction_time ?? null,
+    p_paid_at: midtransTimeToIso(status.settlement_time ?? status.transaction_time),
     p_expected_total: order.total,
   });
   if (error) throw new Error(error.message);

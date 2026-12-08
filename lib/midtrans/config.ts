@@ -8,6 +8,11 @@ export const MIDTRANS_SNAP_JS = MIDTRANS_IS_PRODUCTION
   : 'https://app.sandbox.midtrans.com/snap/snap.js';
 
 export const MIDTRANS_API_BASE = MIDTRANS_IS_PRODUCTION
+  ? 'https://api.midtrans.com'
+  : 'https://api.sandbox.midtrans.com';
+
+/** Snap (popup/redirection) memakai host app.*, berbeda dari Core API host api.*. */
+export const MIDTRANS_SNAP_BASE = MIDTRANS_IS_PRODUCTION
   ? 'https://app.midtrans.com'
   : 'https://app.sandbox.midtrans.com';
 

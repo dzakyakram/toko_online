@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapMidtransStatus } from '@/lib/midtrans/server';
+import { mapMidtransStatus, midtransTimeToIso } from '@/lib/midtrans/server';
 
 describe('mapMidtransStatus', () => {
   it('menandai settlement dan capture yang diterima sebagai dibayar', () => {
@@ -21,5 +21,17 @@ describe('mapMidtransStatus', () => {
 
   it('menganggap status tak dikenal sebagai pending agar tidak salah melunasi', () => {
     expect(mapMidtransStatus({ transaction_status: 'unknown' })).toBe('pending');
+  });
+});
+
+describe('midtransTimeToIso', () => {
+  it('mengubah waktu WIB Midtrans ke UTC dengan benar', () => {
+    expect(midtransTimeToIso('2026-12-07 21:24:05')).toBe('2026-12-07T14:24:05.000Z');
+  });
+
+  it('menghormati offset yang sudah ada dan menolak nilai kosong', () => {
+    expect(midtransTimeToIso('2026-12-07T21:24:05+07:00')).toBe('2026-12-07T14:24:05.000Z');
+    expect(midtransTimeToIso(null)).toBeNull();
+    expect(midtransTimeToIso('bukan-tanggal')).toBeNull();
   });
 });

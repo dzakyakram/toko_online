@@ -21,9 +21,10 @@ Prototipe website e-commerce KARSA untuk tugas kuliah. Produk disimpan statis di
 ## Menyiapkan Supabase
 
 1. Buat project baru di [supabase.com](https://supabase.com), pilih region terdekat (Singapore).
-2. Buka **SQL Editor**, jalankan `supabase/migrations/0001_init.sql`, lalu `supabase/migrations/0002_midtrans.sql`.
+2. Buka **SQL Editor**, jalankan `supabase/migrations/0001_init.sql`, lalu `0002_midtrans.sql`, lalu `0003_service_role_grants.sql`.
    - `0001` membuat tabel `profiles`, `addresses`, `cart_items`, `wishlist_items`, `orders`, `order_items`, trigger profil otomatis, RLS, `GRANT` untuk peran `authenticated`, dan fungsi simulasi lama `check_payment`.
    - `0002` menambah kolom token Midtrans serta RPC `set_order_payment_token` dan `apply_payment_result`. Status pembayaran hanya berubah lewat RPC ini (security definer), bukan update langsung dari klien.
+   - `0003` memberi `service_role` hak baca/tulis tabel yang dibutuhkan webhook dan sinkronisasi pembayaran di server. Tanpa ini RPC bisa dipanggil tetapi pembacaan tabel dari server gagal.
    - RLS membatasi setiap baris milik pengguna, sedangkan `GRANT` memberi izin dasar tabel — keduanya diperlukan.
 3. Buka **Authentication → Providers → Email**, lalu **matikan Confirm email** agar pendaftaran langsung masuk tanpa verifikasi email.
 4. Buka **Authentication → URL Configuration**, tambahkan:
