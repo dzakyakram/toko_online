@@ -156,7 +156,7 @@ Middleware memeriksa sesi memakai `supabase.auth.getUser()` pada `/checkout`, `/
 4. **Lanjut ke Checkout** → diarahkan ke `/masuk?next=/checkout` bila belum login.
 5. Masuk dengan akun yang sudah dibuat → keranjang tamu otomatis digabung ke keranjang akun.
 6. Checkout → pilih alamat (tambahkan dulu di `/akun/alamat` bila kosong), pilih kurir, lalu **Bayar Sekarang**.
-7. Halaman pembayaran → klik **Bayar Sekarang** untuk membuka popup Midtrans Snap → pilih QRIS/VA/e-wallet uji → selesaikan pembayaran di simulator sandbox.
+7. Halaman pembayaran → pilih **QRIS** atau **Virtual Account** dari web KARSA, lalu **Lanjutkan Pembayaran** → Snap embedded menampilkan layar metode tersebut → selesaikan pembayaran di simulator sandbox.
 8. Status diperbarui otomatis lewat webhook (atau klik **Cek Status Pembayaran**) → halaman konfirmasi menampilkan pesanan lunas.
 9. Halaman konfirmasi → keranjang akun sudah kosong → tombol **Lihat Pesanan** / **Lanjut Belanja**.
 
@@ -165,8 +165,8 @@ Pesanan tersimpan di akun, bukan di browser. Setelah logout, keranjang di memori
 ## Alur Pembayaran Midtrans
 
 1. User checkout → server membuat order dan menghitung total dari `cart_items` + `data/products.ts`.
-2. Server membuat transaksi Midtrans Snap dengan `gross_amount = total order` dan menyimpan token ke order lewat RPC `set_order_payment_token`.
-3. User menekan **Bayar Sekarang** → popup Snap terbuka (QRIS/VA/e-wallet).
+2. Server membuat transaksi Midtrans Snap dengan `gross_amount = total order` dan `enabled_payments` sesuai pilihan user (`other_qris` atau `bank_transfer`), lalu menyimpan token ke order lewat RPC `set_order_payment_token`.
+3. User memilih **QRIS** atau **Virtual Account** di halaman KARSA lalu menekan **Lanjutkan Pembayaran** → Snap embedded terbuka langsung pada metode tersebut.
 4. Nominal tagihan otomatis sesuai total pesanan.
 5. Midtrans mengirim notifikasi ke `POST /api/payments/midtrans/notify`.
 6. Webhook memverifikasi signature SHA512, mencocokkan `gross_amount` dengan total order, lalu memanggil RPC `apply_payment_result` (idempoten).
@@ -233,9 +233,9 @@ tests/                # tes otomatis (Vitest)
 
 ## Catatan Perbaikan (v1.5)
 
-- Pembayaran simulasi diganti **Midtrans Snap** (sandbox): popup QRIS/VA/e-wallet dengan nominal otomatis dari total pesanan.
+- Pembayaran simulasi diganti **Midtrans Snap** (sandbox) dengan pembayaran tertanam di halaman; pilihan metode dibatasi **QRIS** dan **Virtual Account** (kartu/COD/e-wallet tidak ditampilkan) dan nominal otomatis dari total pesanan.
 - Webhook `POST /api/payments/midtrans/notify` memverifikasi signature dan nominal, lalu memperbarui status lewat RPC `apply_payment_result` (idempoten).
-- Server action `createMidtransPayment` membuat/mengambil ulang token Snap; halaman pembayaran punya tombol sinkronisasi status.
+- Server action `createMidtransPayment(orderId, channel)` membuat/mengambil ulang token Snap sesuai metode; halaman pembayaran punya tombol sinkronisasi status.
 - Migrasi `0002_midtrans.sql` menambah kolom token dan mengunci hak eksekusi RPC pembayaran.
 - Update `.env.example` dan README untuk kunci Midtrans serta `SUPABASE_SERVICE_ROLE_KEY` (server-only).
 

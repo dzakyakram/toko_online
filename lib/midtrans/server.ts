@@ -11,6 +11,8 @@ type SnapTransaction = {
   grossAmount: number;
   customer: { name: string; email: string; phone?: string };
   items: { id: string; name: string; price: number; quantity: number }[];
+  /** Batasi metode yang tampil di Snap, mis. `['other_qris']` atau `['bank_transfer']`. */
+  enabledPayments?: string[];
 };
 
 type SnapResponse = { token: string; redirect_url: string };
@@ -43,6 +45,9 @@ export async function createSnapTransaction(payload: SnapTransaction): Promise<S
       quantity: item.quantity,
       name: item.name.slice(0, 50),
     })),
+    ...(payload.enabledPayments && payload.enabledPayments.length > 0
+      ? { enabled_payments: payload.enabledPayments }
+      : {}),
   };
 
   const res = await fetch(`${MIDTRANS_SNAP_BASE}/snap/v1/transactions`, {
@@ -66,6 +71,33 @@ export async function createSnapTransaction(payload: SnapTransaction): Promise<S
     throw new Error(String(message));
   }
   return { token: data.token as string, redirect_url: String(data.redirect_url ?? '') };
+}
+
+/**
+ * Batalkan sesi Snap yang belum menghasilkan transaksi, supaya `order_id` bisa
+ * dipakai lagi untuk metode pembayaran lain. Token yang sudah batal/kedaluwarsa
+ * dianggap sukses agar alur ganti metode tetap mulus.
+ */
+export async function cancelSnapTransaction(token: string): Promise<void> {
+  const { serverKey } = requireMidtransServerConfig();
+  const res = await fetch(
+    `${MIDTRANS_SNAP_BASE}/snap/v1/transactions/${encodeURIComponent(token)}/cancel`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: authHeader(serverKey) },
+      cache: 'no-store',
+    },
+  );
+  if (res.ok || res.status === 404) return;
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const errorMessages = data.error_messages;
+  const message =
+    (Array.isArray(errorMessages) && typeof errorMessages[0] === 'string' && errorMessages[0]) ||
+    (typeof data.message === 'string' && data.message) ||
+    'Gagal membatalkan sesi pembayaran sebelumnya.';
+  if (/already canceled|token not found|not found/i.test(message)) return;
+  throw new Error(String(message));
 }
 
 export type MidtransStatus = {
@@ -100,16 +132,24 @@ export function verifyMidtransSignature(payload: MidtransStatus): boolean {
 
 /** Ambil status transaksi langsung dari Midtrans (fallback/sinkronisasi). */
 export async function fetchMidtransStatus(orderId: string): Promise<MidtransStatus> {
+  const data = await fetchMidtransStatusOrNull(orderId);
+  if (!data) {
+    throw new Error('Transaksi Midtrans belum dibuat. Klik "Lanjutkan Pembayaran" terlebih dahulu.');
+  }
+  return data;
+}
+
+/** Seperti `fetchMidtransStatus`, tetapi mengembalikan null bila transaksi belum ada. */
+export async function fetchMidtransStatusOrNull(orderId: string): Promise<MidtransStatus | null> {
   const { serverKey } = requireMidtransServerConfig();
   const res = await fetch(`${MIDTRANS_API_BASE}/v2/${encodeURIComponent(orderId)}/status`, {
     headers: { Accept: 'application/json', Authorization: authHeader(serverKey) },
     cache: 'no-store',
   });
+  if (res.status === 404) return null;
+
   const data = (await res.json().catch(() => ({}))) as MidtransStatus & { status_message?: string };
   if (!res.ok) {
-    if (res.status === 404) {
-      throw new Error('Transaksi Midtrans belum dibuat. Klik "Bayar Sekarang" terlebih dahulu.');
-    }
     throw new Error(data.status_message || 'Gagal mengambil status Midtrans.');
   }
   return data;

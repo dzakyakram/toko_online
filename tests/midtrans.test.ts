@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import {
+  MIDTRANS_ENABLED_PAYMENTS,
+  channelFromPaymentType,
+  isMidtransPaymentChannel,
+} from '@/lib/midtrans/methods';
 import { mapMidtransStatus, midtransTimeToIso } from '@/lib/midtrans/server';
 
 describe('mapMidtransStatus', () => {
@@ -33,5 +38,26 @@ describe('midtransTimeToIso', () => {
     expect(midtransTimeToIso('2026-12-07T21:24:05+07:00')).toBe('2026-12-07T14:24:05.000Z');
     expect(midtransTimeToIso(null)).toBeNull();
     expect(midtransTimeToIso('bukan-tanggal')).toBeNull();
+  });
+});
+
+describe('channel pembayaran Midtrans', () => {
+  it('hanya menerima qris dan va dari halaman pembayaran', () => {
+    expect(isMidtransPaymentChannel('qris')).toBe(true);
+    expect(isMidtransPaymentChannel('va')).toBe(true);
+    expect(isMidtransPaymentChannel('kartu')).toBe(false);
+    expect(isMidtransPaymentChannel('cod')).toBe(false);
+  });
+
+  it('membatasi enabled_payments agar kartu/COD/e-wallet tidak muncul', () => {
+    expect(MIDTRANS_ENABLED_PAYMENTS.qris).toEqual(['other_qris']);
+    expect(MIDTRANS_ENABLED_PAYMENTS.va).toEqual(['bank_transfer']);
+  });
+
+  it('memetakan payment_type Midtrans ke channel yang dipilih', () => {
+    expect(channelFromPaymentType('qris')).toBe('qris');
+    expect(channelFromPaymentType('bank_transfer')).toBe('va');
+    expect(channelFromPaymentType('echannel')).toBe('va');
+    expect(channelFromPaymentType('gopay')).toBeNull();
   });
 });

@@ -6,7 +6,13 @@ import { addressText, mapAddress, mapCartItem, mapOrder } from '@/lib/supabase/m
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createOrderSchema } from '@/lib/validation';
-import { createSnapTransaction, fetchMidtransStatus, mapMidtransStatus, midtransTimeToIso } from '@/lib/midtrans/server';
+import { createSnapTransaction, fetchMidtransStatus, fetchMidtransStatusOrNull, mapMidtransStatus, midtransTimeToIso, cancelSnapTransaction } from '@/lib/midtrans/server';
+import {
+  MIDTRANS_ENABLED_PAYMENTS,
+  channelFromPaymentType,
+  isMidtransPaymentChannel,
+  type MidtransPaymentChannel,
+} from '@/lib/midtrans/methods';
 import { isOrderExpired } from '@/lib/orders';
 import type { Order, PaymentSyncResult } from '@/lib/types';
 
@@ -31,8 +37,19 @@ async function loadOrderOwned(supabase: ReturnType<typeof createSupabaseServerCl
   return mapOrder(row, (itemRows ?? []).map(mapCartItem));
 }
 
-/** Buat transaksi Midtrans Snap untuk order yang sudah ada. Nominal = total order (server). */
-export async function createMidtransPayment(orderId: string): Promise<{ token: string; redirectUrl: string }> {
+const INACTIVE_MIDTRANS_STATUSES = new Set(['expire', 'cancel', 'deny', 'failure']);
+
+/**
+ * Buat transaksi Midtrans Snap untuk order yang sudah ada. Nominal = total order (server).
+ * `channel` menentukan metode yang tampil di Snap: QRIS atau daftar Virtual Account.
+ */
+export async function createMidtransPayment(
+  orderId: string,
+  channel: MidtransPaymentChannel,
+): Promise<{ token: string; redirectUrl: string }> {
+  if (!isMidtransPaymentChannel(channel)) {
+    throw new Error('Pilih QRIS atau Virtual Account terlebih dahulu.');
+  }
   const { supabase } = await currentUser();
   const order = await loadOrderOwned(supabase, orderId);
   if (!order) throw new Error('Pesanan tidak ditemukan.');
@@ -40,7 +57,22 @@ export async function createMidtransPayment(orderId: string): Promise<{ token: s
   if (order.status === 'kedaluwarsa' || isOrderExpired(order)) {
     throw new Error('Batas waktu pembayaran sudah lewat. Silakan buat pesanan baru.');
   }
-  if (order.paymentToken) return { token: order.paymentToken, redirectUrl: order.paymentRedirectUrl ?? '' };
+
+  if (order.paymentToken) {
+    const existing = await fetchMidtransStatusOrNull(order.id);
+    const active = existing !== null && !INACTIVE_MIDTRANS_STATUSES.has(existing.transaction_status);
+    if (active) {
+      if (channelFromPaymentType(existing.payment_type) === channel) {
+        // Metode yang sama: pakai kembali sesi Snap yang sudah ada.
+        return { token: order.paymentToken, redirectUrl: order.paymentRedirectUrl ?? '' };
+      }
+      throw new Error(
+        'Pembayaran untuk pesanan ini sudah dibuat dengan metode lain. Selesaikan pembayaran tersebut, atau buat pesanan baru untuk memakai metode ini.',
+      );
+    }
+    // Belum ada transaksi (atau sudah kedaluwarsa/batal): ganti sesi Snap lama.
+    await cancelSnapTransaction(order.paymentToken);
+  }
 
   // Kirim satu baris item agar gross_amount selalu persis sama dengan total order (sumber kebenaran).
   const snap = await createSnapTransaction({
@@ -55,6 +87,7 @@ export async function createMidtransPayment(orderId: string): Promise<{ token: s
         quantity: 1,
       },
     ],
+    enabledPayments: MIDTRANS_ENABLED_PAYMENTS[channel],
   });
 
   const { error } = await supabase.rpc('set_order_payment_token', {

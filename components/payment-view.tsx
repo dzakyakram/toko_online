@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Check, Clock3, CreditCard, Loader2, MapPin, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, Check, Clock3, CreditCard, Landmark, Loader2, MapPin, QrCode, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import Image from '@/components/safe-image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +10,7 @@ import { Breadcrumb } from '@/components/breadcrumb';
 import { OrderSummary } from '@/components/order-summary';
 import { Stepper } from '@/components/stepper';
 import { products } from '@/data/products';
+import { MIDTRANS_CHANNEL_LABELS, type MidtransPaymentChannel } from '@/lib/midtrans/methods';
 import { MIDTRANS_CLIENT_KEY, MIDTRANS_SNAP_JS, isMidtransPublicConfigured } from '@/lib/midtrans/public';
 import { formatCountdown, formatDate, formatDateTime, formatRupiah } from '@/lib/format';
 import { remainingPaymentMs } from '@/lib/orders';
@@ -35,6 +36,26 @@ declare global {
 }
 
 const SNAP_CONTAINER_ID = 'snap-container';
+
+const CHANNEL_OPTIONS: {
+  id: MidtransPaymentChannel;
+  label: string;
+  description: string;
+  Icon: typeof QrCode;
+}[] = [
+  {
+    id: 'qris',
+    label: 'QRIS',
+    description: 'Scan QR dengan aplikasi e-wallet atau mobile banking.',
+    Icon: QrCode,
+  },
+  {
+    id: 'va',
+    label: 'Virtual Account',
+    description: 'Transfer ke nomor VA bank: BCA, Mandiri, BNI, BRI, Permata, dan lainnya.',
+    Icon: Landmark,
+  },
+];
 
 function loadSnapScript() {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window tidak tersedia.'));
@@ -66,6 +87,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [channel, setChannel] = useState<MidtransPaymentChannel | null>(null);
   const [snapToken, setSnapToken] = useState<string | null>(null);
   const [embedError, setEmbedError] = useState('');
   const pollRef = useRef<number | null>(null);
@@ -215,6 +237,10 @@ export function PaymentView({ orderId }: { orderId: string }) {
 
   const openPayment = async () => {
     if (!order) return;
+    if (!channel) {
+      setNotice('Pilih QRIS atau Virtual Account terlebih dahulu.');
+      return;
+    }
     if (!midtransReady) {
       setNotice('Midtrans belum dikonfigurasi. Isi NEXT_PUBLIC_MIDTRANS_CLIENT_KEY di environment.');
       return;
@@ -223,7 +249,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
     setNotice('');
     setEmbedError('');
     try {
-      const { token } = await createMidtransPayment(order.id);
+      const { token } = await createMidtransPayment(order.id, channel);
       // Simpan token ke state agar tombol "Cek Status Pembayaran" langsung aktif.
       await refreshOrder();
       await loadSnapScript();
@@ -237,6 +263,13 @@ export function PaymentView({ orderId }: { orderId: string }) {
     }
   };
 
+  const continuePayment = () => {
+    if (!order?.paymentToken) return;
+    setNotice('');
+    setEmbedError('');
+    setSnapToken(order.paymentToken);
+  };
+
   const closePayment = () => {
     try {
       window.snap?.hide?.();
@@ -244,7 +277,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
       // Abaikan bila belum ada instance Snap yang aktif.
     }
     setSnapToken(null);
-    setNotice('Pembayaran ditutup. Klik “Bayar Sekarang” untuk membuka lagi.');
+    setNotice('Pembayaran ditutup. Klik “Lanjutkan Pembayaran” untuk membuka lagi.');
     startPolling();
   };
 
@@ -343,23 +376,60 @@ export function PaymentView({ orderId }: { orderId: string }) {
           </section>
 
           <section className="rounded-lg border border-ink/10 p-6">
-            <h2 className="font-serif text-xl">Bayar dengan Midtrans</h2>
+            <h2 className="font-serif text-xl">Pilih Metode Pembayaran</h2>
             <p className="mt-2 text-sm text-ink-soft">
-              Pilih QRIS, Virtual Account, e-wallet, atau metode lain yang tersedia. Pembayaran tampil
-              langsung di halaman ini dan nominalnya sudah otomatis:{' '}
-              <strong>{formatRupiah(order.total)}</strong>.
+              Pilih QRIS atau Virtual Account. Kartu debit/kredit, COD, dan e-wallet tidak ditampilkan.
+              Nominal tagihan otomatis: <strong>{formatRupiah(order.total)}</strong>.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            {!order.paymentToken && (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Metode pembayaran">
+                {CHANNEL_OPTIONS.map(({ id, label, description, Icon }) => {
+                  const active = channel === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setChannel(id)}
+                      disabled={busy || expired || Boolean(snapToken)}
+                      className={`rounded-lg border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                        active
+                          ? 'border-terracotta bg-terracotta/5 ring-1 ring-terracotta/30'
+                          : 'border-ink/15 hover:border-terracotta/40'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <Icon size={18} className={active ? 'text-terracotta' : 'text-ink-soft'} />
+                        {label}
+                        {active && <Check size={15} className="ml-auto text-terracotta" />}
+                      </span>
+                      <span className="mt-2 block text-xs leading-relaxed text-ink-muted">{description}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {order.paymentToken && !snapToken && (
+              <p className="mt-6 rounded-lg border border-ink/10 bg-cream-200/60 p-4 text-xs leading-relaxed text-ink-soft">
+                Pembayaran untuk pesanan ini sudah disiapkan
+                {channel ? ` dengan ${MIDTRANS_CHANNEL_LABELS[channel]}` : ''}. Lanjutkan sesi yang sama agar
+                transaksi Midtrans tetap valid.
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-3">
               {!snapToken ? (
                 <button
                   type="button"
-                  onClick={() => void openPayment()}
-                  disabled={busy || expired || !midtransReady}
+                  onClick={() => (order.paymentToken ? continuePayment() : void openPayment())}
+                  disabled={busy || expired || !midtransReady || (!order.paymentToken && !channel)}
                   className={btnPrimary}
                 >
                   {busy ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
-                  {busy ? 'Memproses...' : 'Bayar Sekarang'}
+                  {busy ? 'Memproses...' : 'Lanjutkan Pembayaran'}
                 </button>
               ) : (
                 <button type="button" onClick={closePayment} className={btnOutline}>
@@ -406,7 +476,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink-soft">Cara bayar (sandbox)</h3>
               <ol className="space-y-3 text-sm text-ink-soft">
                 {[
-                  `Klik "Bayar Sekarang" lalu pilih QRIS atau Virtual Account di halaman ini.`,
+                  `Pilih QRIS atau Virtual Account, lalu klik "Lanjutkan Pembayaran".`,
                   'Nominal tagihan akan muncul otomatis sesuai total pesanan.',
                   'Selesaikan pembayaran lewat simulator/sandbox Midtrans.',
                   'Setelah selesai, status akan diperbarui otomatis (atau klik "Cek Status Pembayaran").',
